@@ -62,7 +62,7 @@ def hero():
         s, f, d = COLOURS[c]
         b.append(f'<g class="chip" style="animation-delay:{0.2+n*0.25}s">' + box(x, 288, wide, 52, s, f, n + 5, 16) + text(x + wide / 2, 322, t, 24, d, 'text-anchor="middle"') + "</g>")
         x += wide + 18
-    b += [text(56, 398, "Every box has its proof.", 24, "#166534"), text(56, 432, "12 ways to look at a project, from idea to live.", 21, "#868e96")]
+    b += [text(56, 398, "Every box has its proof.", 24, "#166534"), text(56, 432, "17 ways to look at a project, from idea to live.", 21, "#868e96")]
     # The terminal. Every line has a fixed length, so it fits with any font.
     tx, ty, tw, th = 590, 62, 640, 376
     b += [box(tx, ty, tw, th, "#343a40", "#1e1e2e", 9, 22), *(f'<circle cx="{tx+30+i*24}" cy="{ty+28}" r="7" fill="{c}"/>' for i, c in enumerate(("#ff6b6b", "#ffd43b", "#51cf66")))]
