@@ -103,8 +103,9 @@ def unproved(elements, proof, root, mode):
     said = {flat(e["text"]) for e in elements if e["type"] == "text"}  # a chip in the title may have its proof too
     extra = ("the change", "not affected") if mode == "impact" else ("\0",)
     for t in (t for t in proof if not t.startswith(extra) and t not in known | said and ("->" not in t or t.startswith("bar:"))):
-        near = s.close(t, [c for c in cards if c not in proof] or cards)
-        wrong.append(f"the proof line '{t}' has no card" + (f". Is it '{near[0]}'?" if near else ". Remove the line, or draw it"))
+        bar = t.startswith("bar:")
+        near = s.close(t, sorted(bars - set(proof)) if bar else [c for c in cards if c not in proof] or cards)
+        wrong.append(f"the proof line '{t}' has no {'bar' if bar else 'card'}" + (f". Is it '{near[0]}'?" if near else ". Remove the line, or draw it"))
     for a, b in (pair for pair in steps if pair not in drawn):
         unknown = [t for t in (a, b) if t not in cards]
         wrong.append(f"the proof line '{a} -> {b}' has no arrow" + (f": no card is called '{unknown[0]}'" if unknown else (" from the first card to the second" + (". An arrow is drawn without the ids of both cards" if loose else "")) if (b, a) not in drawn else ": it is drawn the other way round"))

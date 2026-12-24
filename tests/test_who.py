@@ -9,6 +9,10 @@ FILES={
 "cs/Program.cs":"using Shop.Billing;\nnamespace Shop;\npublic class Program { static void Main() { new Invoice().Send(); } }\n","cs/Billing/Invoice.cs":"namespace Shop.Billing\n{\n    public sealed class Invoice { public void Send() { Clock.Now(); } }\n}\n","cs/Clock.cs":"namespace Shop;\ninternal static class Clock { public static int Now() => 1; }\n","cs/Other.cs":"namespace Elsewhere;\npublic class Invoice2 { /* Invoice */ }\n",
 # Rust
 "rs/Cargo.toml":'[package]\nname = "my-shop"\n',"rs/src/main.rs":"mod pay;\nuse crate::pay::{card::charge, Money};\nfn main() { charge(); }\n","rs/src/pay/mod.rs":"pub mod card;\npub struct Money;\n","rs/src/pay/card.rs":"use super::Money;\npub fn charge() { crate::log::note(); }\n","rs/src/log.rs":"pub fn note() {}\n",
+"rw/pay/Cargo.toml":'[package]\nauthors = ["a", "b"]\nname = "pay-core"\n',"rw/pay/src/lib.rs":"pub mod price;\npub fn go() {}\n","rw/pay/src/price.rs":"pub fn price() {}\n#[cfg(test)]\nmod tests {\n    use super::*;\n    fn t() { super::price(); }\n}\n","rw/cli/Cargo.toml":'[package]\nname = "cli"\n[dependencies]\nname = "no"\n',"rw/cli/src/main.rs":"fn main() { pay_core::price::price(); }\n",
+"g2/go.mod":"module g2\n","g2/load.go":"package g2\n\nvar (\n\tLimit = 3\n)\n\nfunc load() {\n\terr = nil\n}\n","g2/save.go":"package g2\n\nfunc save() error { err := x(); return err }\n","g2/use.go":"package g2\n\nfunc use() int { return Limit }\n",
+"cs/Tools/Clock2.cs":"namespace Acme.Tools;\npublic class Clock2 {}\n","cs/Full.cs":"namespace Elsewhere;\nclass Full { object x = Acme.Tools.Clock2.Now(); }\n",
+"rb/app/models/customer.rb":"class Customer\n  has_many :orders\n  belongs_to :company\nend\n","rb/app/models/company.rb":"class Company\nend\n",
 # Dart
 "app/pubspec.yaml":"name: shop_app\n","app/lib/main.dart":"import 'package:flutter/material.dart';\nimport 'package:shop_app/cart/cart.dart';\nimport 'gone.dart';\n","app/lib/cart/cart.dart":"import '../price.dart';\npart 'cart.g.dart';\n","app/lib/price.dart":"int price() => 1;\n","app/lib/cart/cart.g.dart":"//\n",
 # Ruby
@@ -33,7 +37,7 @@ import facts
 p=facts.Project(P);uses=lambda n: sorted(p.graph[n])
 for n,want in {"go/main.go":["go/internal/billing/charge.go","go/start.go"],"go/internal/billing/refund.go":["go/internal/billing/charge.go"],"cs/Program.cs":["cs/Billing/Invoice.cs"],"cs/Billing/Invoice.cs":["cs/Clock.cs"],"cs/Other.cs":[],
     "rs/src/main.rs":["rs/src/pay/card.rs","rs/src/pay/mod.rs"],"rs/src/pay/mod.rs":["rs/src/pay/card.rs"],"rs/src/pay/card.rs":["rs/src/log.rs","rs/src/pay/mod.rs"],"app/lib/main.dart":["app/lib/cart/cart.dart"],"app/lib/cart/cart.dart":["app/lib/price.dart"],
-    "rb/app/models/order.rb":["rb/app/mailers/order_mailer.rb"],"rb/lib/tax.rb":["rb/lib/rates.rb"],"ios/Cart.swift":["ios/Price.swift"],"c/main.c":["c/util/log.h"],
+    "rb/app/models/order.rb":["rb/app/mailers/order_mailer.rb"],"rb/lib/tax.rb":["rb/lib/rates.rb"],"rw/pay/src/price.rs":[],"rw/pay/src/lib.rs":["rw/pay/src/price.rs"],"rw/cli/src/main.rs":["rw/pay/src/price.rs"],"g2/save.go":[],"g2/use.go":["g2/load.go"],"cs/Full.cs":["cs/Tools/Clock2.cs"],"rb/app/models/customer.rb":["rb/app/models/company.rb","rb/app/models/order.rb"],"ios/Cart.swift":["ios/Price.swift"],"c/main.c":["c/util/log.h"],
     "web/src/a.ts":["web/src/db/client.ts"],"kit/src/routes/page.svelte":["kit/src/lib/db.ts"],"vite/src/y.ts":["vite/src/x.ts"],"mono/apps/one/index.ts":["mono/libs/shared/s.ts"],"bom/a.ts":["bom/b.ts"],"backend/app/main.py":["backend/app/services/pay.py"],"src/run.ts":["src/build/step.ts"]}.items():
     ok("links of "+n,uses(n)==want,str(uses(n)))
 ok("a missing file is counted, a package is not",p.lost.get("app/lib/main.dart")==["gone.dart"] and p.lost.get("lost/src/ui/a.ts")==["@/nowhere/b"] and not {"kit/src/routes/page.svelte","web/src/a.ts"}&set(p.lost),str(p.lost));ok("results of a build are left out","dist/out.js" not in p.code)
@@ -53,6 +57,8 @@ c,o=impact("03",BASE+"- Runs => README.md:1");ok("impact names its thing",c!=0 a
 T_="- The change => src/build/step.ts:1\n"
 c,o=impact("03",T_+BASE+"- Runs => README.md:1");ok("a forgotten user stops the save",c!=0 and "src/run.ts uses it" in o and "Not affected" in o,o)
 c,o=impact("03",T_+BASE+"- Runs => README.md:1\n- Not affected: src/run.ts => src/run.ts:1 takes only the type");ok("or is excused",c==0,o)
+draft=T/"draft.md";draft.write_text(T_+BASE+"- Runs => src/run.ts:1\n- Not affected: bom/a.ts => bom/a.ts:1\n","utf-8");script("draft",'d.zrow(0,"blue","A",[K("yellow","code","Price","x"),K("blue","code","Runs","x")])')
+c,o=run("proof.py",draft);ok("proof.py doesn't ask to remove what the save demands",c==0 and "STILL TO DO" not in o,o)
 c,o=impact("04",T_+BASE+"- Runs => src/run.ts:1");ok("or has its card",c==0,o)
 c,o=impact("05",T_+BASE+"- Runs => src/");ok("or its folder",c==0,o)
 c,o=impact("06","- The change => jobs.yml:1\n"+BASE+"- Runs => src/run.ts:1");ok("a setting has no importers",c==0,o)

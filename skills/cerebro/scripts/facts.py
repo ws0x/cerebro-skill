@@ -280,7 +280,8 @@ class Names:
 
 
 CS_TYPE = re.compile(r"^\s*(?:\[[^\]\n]*\]\s*)*(?:(?:public|private|protected|internal|abstract|sealed|static|partial|readonly|ref|file|unsafe|new)\s+)*(?:class|interface|struct|enum|record(?:\s+(?:class|struct))?|delegate\s+[\w<>\[\],.? ]+?)\s+(\w+)", re.M)
-GO_TOP = re.compile(r"^(?:func\s+(?:\([^)\n]*\)\s*)?|type\s+|var\s+|const\s+)(\w+)|^\t(\w+)(?:\s+[\w.\[\]*]+)?\s*=", re.M)
+GO_TOP = re.compile(r"^(?:func\s+(?:\([^)\n]*\)\s*)?|type\s+|var\s+|const\s+)(\w+)", re.M)
+GO_GROUP = re.compile(r"^(?:var|const|type)\s*\(\n(.*?)^\)", re.M | re.S)  # var ( ... ) with one name a line
 SWIFT_TYPE = re.compile(r"^\s*(?:@\w+(?:\([^)\n]*\))?\s+)*(?:(?:public|private|fileprivate|internal|open|final|indirect)\s+)*(?:class|struct|enum|protocol|actor|typealias)\s+(\w+)", re.M)
 RUBY_TYPE = re.compile(r"^\s*(?:class|module)\s+((?:\w+::)*\w+)", re.M)
 
@@ -311,7 +312,7 @@ class More:
         out = collections.defaultdict(dict)
         for n in self.of[".go"]:
             if not n.endswith("_test.go"):
-                out[posixpath.dirname(n)].update({a or b: n for a, b in GO_TOP.findall(self.text(n))})
+                out[posixpath.dirname(n)].update({w: n for w in GO_TOP.findall(self.text(n)) + re.findall(r"^\t(\w+)", "\n".join(GO_GROUP.findall(self.text(n))), re.M)})
         return out
 
     def go(self, name, text):
@@ -352,11 +353,18 @@ class More:
         for own in re.findall(r"^\s*namespace\s+([\w.]+)", body, re.M):  # a namespace sees the ones around it
             spaces += [own[:m.start()] for m in re.finditer(r"\.|$", own)]
         words = set(re.findall(r"\b([A-Z]\w*)", body))
-        return [f for space in dict.fromkeys(spaces) for part in (space, space.rpartition(".")[0] if space not in self.cs_names else space) for t, f in sorted(self.cs_names.get(part, {}).items()) if t in words]
+        full = [self.cs_names.get(w[:m.start()], {}).get(re.match(r"\w+", w[m.end():]).group()) for w in set(re.findall(r"\b[A-Z]\w*(?:\.[A-Z]\w*)+", body)) for m in re.finditer(r"\.", w)]
+        return full + [f for space in dict.fromkeys(spaces) for part in (space, space.rpartition(".")[0] if space not in self.cs_names else space) for t, f in sorted(self.cs_names.get(part, {}).items()) if t in words]
 
     def rust(self, name, text):
         body, folder = self.text(name), posixpath.dirname(name)
-        crates = {k.replace("-", "_"): posixpath.join(v, "src") for k, v in self.named(r"^\[package\][^\[]*?^name\s*=\s*\"([^\"]+)\"").items()} if self.manifest else {}
+        for m in reversed(list(re.finditer(r"^[ \t]*(?:pub\s+)?mod\s+\w+\s*\{", body, re.M))):  # a module written inside this file: its super is this file
+            deep, end = 1, m.end()
+            while deep and end < len(body):
+                deep += (body[end] == "{") - (body[end] == "}")
+                end += 1
+            body = body[:m.end()] + re.sub(r"\bsuper::(super\b)?", lambda k: "super" if k.group(1) else "self::", body[m.end():end]) + body[end:]
+        crates = {k.replace("-", "_"): posixpath.join(v, "src") for k, v in self.named(r"^\[package\][^\n]*\n(?:(?!\[)[^\n]*\n)*?name\s*=\s*\"([^\"]+)\"").items()} if self.manifest else {}
         home = max((c for c in crates.values() if name.startswith(c + "/")), key=len, default="src" if name.startswith("src/") else folder)
         stem = posixpath.basename(name)[:-3]
         mine = folder if stem in ("mod", "lib", "main") else posixpath.join(folder, stem)
@@ -383,14 +391,17 @@ class More:
                 else:
                     cur += c
             return [x for p in parts if p.strip() for x in spread(m.group(1).strip() + p.strip())]
-        paths = [p for u in re.findall(r"^\s*(?:pub(?:\([^)]*\))?\s+)?use\s+([^;]+);", body, re.M) for p in spread(u)] + re.findall(r"\b((?:crate|super|self)(?:::\w+)+)", body)
+        paths = [p for u in re.findall(r"^\s*(?:pub(?:\([^)]*\))?\s+)?use\s+([^;]+);", body, re.M) for p in spread(u)] + re.findall(rf"\b((?:{'|'.join(['crate', 'super', 'self', *crates])})(?:::\w+)+)", body)
         for path in paths:
             parts = [p.split(" as ")[0].strip() for p in path.strip().lstrip(":").split("::")]
             base = home if parts[0] == "crate" else mine if parts[0] == "self" else posixpath.dirname(mine) if parts[0] == "super" else crates.get(parts[0])
             rest = parts[1:]
             while parts[0] == "super" and rest[:1] == ["super"]:
                 base, rest = posixpath.dirname(base), rest[1:]
-            found += [at(base, rest)] if base is not None else [at(mine, parts)] if len(parts) > 1 and at(mine, parts[:1]) in (posixpath.join(mine, parts[0]) + ".rs", posixpath.join(mine, parts[0], "mod.rs")) else []
+            hit = at(base, rest) if base is not None else None
+            if parts[0] == "self" and hit == at(base, []):  # self::x that is no module is in this file
+                hit = None
+            found += [hit] if base is not None else [at(mine, parts)] if len(parts) > 1 and at(mine, parts[:1]) in (posixpath.join(mine, parts[0]) + ".rs", posixpath.join(mine, parts[0], "mod.rs")) else []
         return found
 
     def dart(self, name, text):
@@ -426,6 +437,9 @@ class More:
             found.append(hit)
             if near and not hit:
                 self.lost[name].append(spec)
+        for w in re.findall(r"^\s*(?:has_many|has_one|belongs_to|has_and_belongs_to_many)\s+:(\w+)", body, re.M):  # Rails: the name says the class
+            names = ["".join(p.title() for p in x.split("_")) for x in (w, w[:-1], w[:-3] + "y", w[:-2])]
+            found.append(next((self.ruby_names[x] for x in names if x in self.ruby_names), None))
         body = re.sub(r""""[^"\n]*"|'[^'\n]*'""", "", body)  # Rails loads by name, so a constant is a link
         return found + [self.ruby_names.get(w) or self.ruby_names.get(w.rpartition("::")[2]) for w in sorted(set(re.findall(r"(?<![\w:])((?:[A-Z]\w*::)*[A-Z]\w*)", body)))]
 

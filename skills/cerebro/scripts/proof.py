@@ -95,7 +95,7 @@ def main():
         for n in s.answers(line) if told and line.lower().startswith("from you") else []:
             print(f"  answer {n}: {' '.join(told[n - 1])}" if 1 <= n <= len(told) else f"  there is no answer {n}")
     # weak lines are shown above, each beside its card. A design may argue in red, so an unknown mode counts as one
-    lacks = [w for w in publish.unproved(elements, proof, root, (drawn or {}).get("mode", "design")) if not w.startswith("weak proof")] if elements and s.DIAGRAMS else []
+    lacks = [w for w in publish.unproved(elements, proof, root, (drawn or {}).get("mode", "impact" if "the change" in proof else "design")) if not w.startswith("weak proof")] if elements and s.DIAGRAMS else []
     if lacks:
         print("\nSTILL TO DO:\n" + "\n".join(f"- {x}" for x in lacks))
     sys.exit(bad > 0 or bool(lacks))
