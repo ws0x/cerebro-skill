@@ -5,7 +5,7 @@ Cerebro's own files are under the [MIT licence](LICENSE). The folder `skills/cer
 | What | File | Licence |
 |---|---|---|
 | Excalidraw, Copyright (c) 2020 Excalidraw | `b.js` | MIT |
-| Excalifont, by the Excalidraw project | `fonts/Excalifont/*.woff2` | [SIL Open Font License 1.1](https://openfontlicense.org) |
+| Excalifont, by the Excalidraw project | `fonts/Excalifont/*.woff2`, and inside `docs/art/*.svg` | [SIL Open Font License 1.1](https://openfontlicense.org) |
 | Libraries that Excalidraw includes | `b.js` | Listed below |
 
 Two need a special mention:

@@ -1,24 +1,188 @@
-# Cerebro
+<p align="center"><img src="docs/art/hero.svg" width="100%" alt="Cerebro. See how your software really works, and decide what to build next. An animated example: one sentence becomes 7 questions, 6 drawings and 24 tasks."></p>
 
-**Understand, judge and design software projects as hand-drawn diagrams, with proof behind every box.**
+<p align="center">
+<a href="https://github.com/ws0x/cerebro-skill/actions/workflows/test.yml"><img src="https://github.com/ws0x/cerebro-skill/actions/workflows/test.yml/badge.svg?branch=main" alt="Tests"></a>
+<img src="https://img.shields.io/badge/modes-12-8b5cf6" alt="12 modes">
+<img src="https://img.shields.io/badge/packages_to_install-0-22c55e" alt="No packages to install">
+<img src="https://img.shields.io/badge/Windows_%7C_macOS_%7C_Linux-tested-4a9eed" alt="Tested on Windows, macOS and Linux">
+<a href="LICENSE"><img src="https://img.shields.io/badge/licence-MIT-f59e0b" alt="MIT licence"></a>
+</p>
 
-Cerebro is a skill for [Claude Code](https://claude.com/claude-code). It can be installed in Codex and Google Antigravity too. Ask a question about your project in plain words. It reads the code, draws the answer as a real, editable [Excalidraw](https://excalidraw.com) file, and saves it with a number and a name you will recognise.
+<p align="center">
+<a href="#install-it">Install</a> · <a href="#from-an-idea-to-a-well-built-project">The whole path</a> · <a href="#the-12-modes">12 modes</a> · <a href="#why-you-can-trust-a-box">Trust</a> · <a href="#questions">Questions</a> · <a href="CHANGELOG.md">What is new</a>
+</p>
 
-![Map of Cerebro's modes: understand, judge, decide, check, refresh](docs/mode-map.png)
+Cerebro is a skill for [Claude Code](https://claude.com/claude-code), and it works in Codex and Google Antigravity too. Say what you want to know, or what you want to build, in plain words. It answers with real, editable [Excalidraw](https://excalidraw.com) drawings, and it says where every box comes from.
 
-*This map was drawn by Cerebro. [Open the editable file](docs/mode-map.excalidraw) at excalidraw.com.*
+### Where are you now? Click one
 
-## See it work
+<p align="center">
+<a href="#start-from-an-idea"><img src="docs/art/idea.svg" width="49%" alt="I have an idea: plan it before any code"></a>
+<a href="#understand-code-you-have"><img src="docs/art/code.svg" width="49%" alt="I have code: see how it really works"></a>
+<a href="#find-out-if-it-is-well-built"><img src="docs/art/judge.svg" width="49%" alt="Is it well built? Find what will hurt later"></a>
+<a href="#choose-build-and-check-a-change"><img src="docs/art/decide.svg" width="49%" alt="What should change? Choose, build, check"></a>
+</p>
 
-**The question,** asked about [Uptime Kuma](https://github.com/louislam/uptime-kuma), a public project that watches websites:
+## Install it
+
+**1.** Run this in a terminal. If it asks which AI apps should get Cerebro, pick yours.
+
+```bash
+npx skills add ws0x/cerebro-skill -g
+```
+
+**2.** Open a new chat in any project, or in an empty folder, and type:
+
+```
+/cerebro
+```
+
+**3.** Answer one question: where should your drawings be saved? That's all. There are no packages to install and no accounts to connect.
+
+<details>
+<summary><b>Only for one app</b>: Claude Code, Codex or Antigravity</summary>
+<br>
+
+| App | Install | Start it with |
+|---|---|---|
+| Claude Code | `npx skills add ws0x/cerebro-skill -g -a claude-code` | `/cerebro` |
+| Codex | `npx skills add ws0x/cerebro-skill -g -a codex` | `$cerebro` |
+| Antigravity | `npx skills add ws0x/cerebro-skill -g -a antigravity` | Name Cerebro in your message |
+
+For two apps, repeat the last part: `-a claude-code -a codex`. Without `-g` it is installed in the current project only.
+
+**Antigravity** leaves some skills out when very many are installed. If it doesn't know Cerebro, turn off plugins you don't use. Most real use so far has been in Claude Code.
+</details>
+
+<details>
+<summary><b>Let your AI install it</b></summary>
+<br>
+
+Paste this into Claude Code or Codex:
+
+```
+Install the skill from https://github.com/ws0x/cerebro-skill for this app only, for all my projects.
+Then run its setup and ask me where my drawings should be saved.
+```
+</details>
+
+<details>
+<summary><b>Without Node.js</b></summary>
+<br>
+
+```bash
+git clone https://github.com/ws0x/cerebro-skill
+```
+
+Copy the folder `cerebro-skill/skills/cerebro` into `.claude/skills` in your home folder. For Codex and Antigravity, copy it into `.agents/skills`.
+</details>
+
+<details>
+<summary><b>What you need</b></summary>
+<br>
+
+| | |
+|---|---|
+| An AI app | Claude Code, Codex or Antigravity, in a recent version |
+| Python | 3.11 or newer |
+| Git | To know which drawings are out of date |
+| Edge, Chrome or Chromium | For the preview that is checked before saving. Without one, drawings are still made |
+| Node.js | Only for the install command |
+
+The scripts are tested on Windows, macOS and Ubuntu. Real projects have been drawn on Windows only so far.
+</details>
+
+<details>
+<summary><b>Update or remove it</b></summary>
+<br>
+
+```bash
+npx skills update cerebro -g
+```
+
+```bash
+npx skills remove cerebro -g
+```
+
+Your drawings stay where they are. What is new is in the [changelog](CHANGELOG.md).
+</details>
+
+## Start from an idea
+
+You don't need code, a repository or a technical background. Open an empty folder and say it as you would to a friend:
+
+```
+/cerebro blueprint: I want something so parents can say yes to school trips without paper slips
+```
+
+| | What happens | What you do |
+|---|---|---|
+| **1** | It asks **at most 7 questions** in one message, each with a suggested answer | Answer, or say "yes to all" |
+| **2** | It writes **one plan**, and a script looks for holes: a feature nobody builds, a check that can't fail, a risk nobody tests | Nothing |
+| **3** | It draws **up to six sides** of that plan. Solid is what you said, dashed is its suggestion | Look, and change your mind freely |
+| **4** | After your yes, it writes a **numbered task list**, each task with its own check | Give it to a developer, or to any AI |
+
+**Two of the six drawings it made from that sentence and the answers that followed.** The teacher was made up for a test. Click to enlarge.
+
+<table>
+<tr>
+<td width="50%" valign="top"><a href="docs/blueprint/scope.webp"><img src="docs/blueprint/scope.webp" alt="Scope: the people, the first version, what is left out, and what must always be true"></a><br><b>Scope.</b> Who it is for, what comes first, and what is left out</td>
+<td width="50%" valign="top"><a href="docs/blueprint/roadmap.webp"><img src="docs/blueprint/roadmap.webp" alt="Roadmap: four things to find out first, then five steps that each end in something usable"></a><br><b>Roadmap.</b> What to find out first, then steps that each end in something you can use</td>
+</tr>
+</table>
+
+<details>
+<summary><b>Open the other four:</b> journey, screens, data, architecture</summary>
+<br>
+
+**Journey.** Who does what, and what happens on a "no"
+
+<a href="docs/blueprint/journey.webp"><img src="docs/blueprint/journey.webp" alt="The journey of one outing between teacher, parent and system"></a>
+
+**Screens.** What is on each one, and its main action
+
+<a href="docs/blueprint/screens.webp"><img src="docs/blueprint/screens.webp" alt="Seven screens and how people move between them"></a>
+
+**Data.** What is stored, who sees it, and when it is deleted
+
+<a href="docs/blueprint/data.webp"><img src="docs/blueprint/data.webp" alt="Four records, who may see them and how long they are kept"></a>
+
+**Architecture.** How to build it, and why this way
+
+<a href="docs/blueprint/architecture.webp"><img src="docs/blueprint/architecture.webp" alt="Options side by side and the one that was chosen"></a>
+</details>
+
+<details>
+<summary><b>See three of its 24 tasks</b></summary>
+<br>
+
+> **R1.** Find out first: The school may have only Microsoft accounts, and then this way of building does not work.<br>
+> **Check:** Sign in to the school's account and open script.google.com. If that is not possible, stop and tell the teacher
+>
+> **R8.** Teacher: See who hasn't answered<br>
+> **Check:** With one yes, one no and one silent child, the silent child stands on top as "no answer" and the counts say 1, 1, 1
+>
+> **R17.** Always true: No child is on the bus list without a yes from home<br>
+> **Check:** Print the list for a class with a yes, a no and a silent child: only the yes is on it
+
+[Read the whole task list](docs/blueprint/tasks.md)
+</details>
+
+The editable files are in [docs/blueprint](docs/blueprint). Download one and open it at excalidraw.com.
+
+## Understand code you have
+
+Open your project and ask. This question was about [Uptime Kuma](https://github.com/louislam/uptime-kuma), a public project that watches websites:
 
 > What happens from the moment a website I monitor goes down until I get the message, and what happens when it comes back?
 
-**The answer:**
+<a href="docs/example.png"><img src="docs/example.png" alt="Ten numbered steps from a failing website to the Down message and back to the Up message, and three cases in which no message comes"></a>
 
-![Ten numbered steps from a failing website to the Down message and back to the Up message, and three cases in which no message comes](docs/example.png)
+The steps are easy to guess. The three cases at the bottom, when you hear nothing, are why you ask. A fresh Claude session drew it from the code only.
 
-**Part of its proof,** saved with the diagram:
+<details>
+<summary><b>Open part of its proof</b></summary>
+<br>
 
 | Box or arrow | Where it comes from |
 |---|---|
@@ -26,122 +190,134 @@ Cerebro is a skill for [Claude Code](https://claude.com/claude-code). It can be 
 | Status becomes Down -> Write the message | [`server/model/monitor.js:1046`](https://github.com/louislam/uptime-kuma/blob/90ad84f78c9f4ae9a00b0dc38cc90496694e6b73/server/model/monitor.js#L1046) |
 | Maintenance in between | [`server/model/monitor.js:1536`](https://github.com/louislam/uptime-kuma/blob/90ad84f78c9f4ae9a00b0dc38cc90496694e6b73/server/model/monitor.js#L1536) |
 
-It was made by a fresh Claude session, from the code only. The steps are easy to guess. The three cases at the bottom, when you hear nothing, are why you ask. [Open the editable file](docs/example.excalidraw) at excalidraw.com and select a card to jump to its code.
+[Open the editable file](docs/example.excalidraw) at excalidraw.com and select a card to jump to its code.
+</details>
 
-## Start in 3 steps
+**Try saying:** *How does login work here?* · *What are the parts of this project?* · *How is this code divided, and how should it be?* · *Where does customer data live?*
 
-**1. Install it**
+## Find out if it is well built
 
-```bash
-npx skills add ws0x/cerebro-skill -g
-```
-
-`-g` makes it work in all your projects. Leave it out to install it in the current project only.
-
-**2. Open Claude Code in any project and type**
-
-```
-/cerebro
-```
-
-**3. Answer one question**
-
-The first time, it asks where to save your diagrams. After that it looks at your project and suggests the 2 to 4 diagrams most worth having.
-
-The drawing engine is included. There are no packages to install and no accounts to connect.
-
-<details>
-<summary><b>What you need</b></summary>
-
-| | |
+| Say | You get |
 |---|---|
-| Claude Code | Any recent version |
-| Python | 3.11 or newer |
-| Git | For "which diagrams are out of date?" |
-| Edge, Chrome or Chromium | For the preview Claude checks before saving. Without one, diagrams are still made |
-| Node.js | Only for the install command above |
+| *Is this well built?* | An `audit`: findings ranked as fix now, plan it, small, and solid |
+| *Who can get in, and what stops them?* | `security`: every way in, with its guard. Details that would help an attacker are never drawn |
+| *Why is it slow?* | `performance`: a timeline of real measurements, with the waits that matter in red |
 
-The scripts and the preview are tested on Windows, macOS and Ubuntu. Real projects have been drawn on Windows only so far.
+Findings are remembered. A weak point you accepted isn't raised again as new.
+
+## Choose, build and check a change
+
+| Say | You get |
+|---|---|
+| *Should we add a queue?* | `design`: options side by side with rough numbers, one suggestion, and what would change it |
+| *What does this pull request change?* | `change`: one picture with new, changed and removed parts |
+| `/cerebro refresh` | Only the drawings your code has outgrown |
+
+A decision is saved with 3 to 7 checks. After building, each one is answered with a line of code, or named as missing.
+
+## From an idea to a well-built project
+
+Cerebro plans and checks. Building is your job, or your AI's. This is how they take turns:
+
+| | You type | You have | Go on when |
+|---|---|---|---|
+| **1. Plan** | `/cerebro blueprint: your idea` | Up to six drawings and one checked plan | You agree with the plan |
+| **2. Hand over** | *Write the task list* | A numbered list in your project | The first task is clear |
+| **3. Build** | *Build step 1 of the task list* | Something a person can use | Its checks pass |
+| **4. Compare** | `/cerebro refresh` | Planned boxes turn solid when their code exists | You know what was built differently |
+| **5. Look inside** | `/cerebro architecture lifecycle` | Drawings of the real thing, with proof | They match what you meant |
+| **6. Harden** | `/cerebro audit security` | Weak points, worst first | The "fix now" list is empty |
+| **7. Grow** | `/cerebro design: your next question` | A saved decision with checks | Go back to 3 |
+
+You can start at any row. Nothing before it is required.
+
+![Map of Cerebro's modes: understand, judge, decide, check, refresh](docs/mode-map.png)
+
+*Cerebro drew this map of itself. [Open the editable file](docs/mode-map.excalidraw) at excalidraw.com.*
+
+## The 12 modes
+
+You don't have to remember them. Plain words are enough, and a small question gets a short answer instead of a drawing.
+
+<details open>
+<summary><b>🔵 Understand</b>: 7 modes</summary>
+<br>
+
+| Mode | Question | What it draws |
+|---|---|---|
+| `architecture` | What are the parts and how do they talk? | Zones, cards and a table of the tools used |
+| `structure` | How is the code divided, and how should it be? | Layers, shortcuts past the rules, and big files that change often. On request a target and safe steps to it |
+| `lifecycle` | What happens from click to answer? | Numbered steps, and what a "no" looks like at each check |
+| `data` | Where does data live, and for how long? | Records, how they connect, who can read them |
+| `operations` | How does it go live and recover? | The release path and a map of failures |
+| `business` | How does work move between people? | One lane per person. It asks you at most 5 questions |
+| `change` | What does this pull request touch? | One picture with new, changed and removed parts |
 </details>
 
 <details>
-<summary><b>Use it in Codex or Antigravity</b></summary>
+<summary><b>🟣 Judge</b>: 3 modes</summary>
+<br>
 
-Both read `.agents/skills` in your home folder. If the install command didn't put Cerebro there, copy the folder `skills/cerebro` into it. Use a real copy: Antigravity ignores links to folders.
-
-- **Codex:** type `$cerebro` instead of `/cerebro`.
-- **Antigravity:** name Cerebro in your message. With very many skills installed it leaves some out to save room. If it doesn't know Cerebro, turn off plugins you don't use.
-
-Start a new chat after installing. Most real use so far has been in Claude Code.
+| Mode | Question | What it draws |
+|---|---|---|
+| `audit` | Which design choices will hurt later? | Findings ranked: fix now, plan it, small, solid |
+| `security` | Who can get in, and what stops them? | Each border with its guard |
+| `performance` | Where does the time go? | A timeline from real measurements only |
 </details>
 
 <details>
-<summary><b>Install without Node.js</b></summary>
+<summary><b>🟡 Decide</b>: 2 modes</summary>
+<br>
 
-```bash
-git clone https://github.com/ws0x/cerebro-skill
-```
-
-Then copy the folder `cerebro-skill/skills/cerebro` into `.claude/skills` in your home folder.
+| Mode | Question | What it draws |
+|---|---|---|
+| `design` | How should we build this, and why? | Options side by side, one suggestion, and what would change it |
+| `blueprint` | What are we going to build, for whom, in which order? | Up to six sides of a project before it has code, then a task list |
 </details>
 
-## Just ask
+<details>
+<summary><b>⚪ More commands</b></summary>
+<br>
 
 | You type | You get |
 |---|---|
 | `/cerebro` | Suggestions for this project, then your pick |
-| `/cerebro architecture` | One diagram. Several work too: `/cerebro security performance` |
+| `/cerebro security performance` | Several drawings at once |
 | `/cerebro all` | Every "understand" mode with something real to show |
-| `/cerebro list` | Your diagrams, and which may be out of date |
-| `/cerebro refresh` | Only the diagrams your code has outgrown |
-| *How does login work here?* | Plain words are fine. This one becomes `lifecycle` |
-| *I have an idea for a booking app* | A blueprint before any code: what comes first, what is left out, and what could sink it |
-| *How should we divide this code?* | Today, a better structure, and safe steps between |
+| `/cerebro list` | Your drawings, and which may be out of date |
+| `/cerebro refresh` | Only the drawings your code has outgrown |
 | *Put this diagram on pull request 41* | A comment with the picture and its proof. You see it first and say yes |
+</details>
 
-## The 12 modes
+## Why you can trust a box
 
-### Understand
+**Solid is proven. Dashed is not certain:** missing, planned, suggested or not confirmed.
 
-| Mode | Question | What it looks at | What it draws |
-|---|---|---|---|
-| `architecture` | What are the parts and how do they talk? | Code, config, live addresses | Zones, cards and a table of the tools used |
-| `structure` | How is the code divided, and how should it be? | Which folders depend on which, in JavaScript, TypeScript, Python, PHP, Kotlin and Java | Layers, shortcuts past the rules, big files that change often. On request a target and the steps to it |
-| `lifecycle` | What happens from click to answer? | Route, checks, error codes | Numbered steps, and what a "no" looks like at each check. Also a project's hardest feature |
-| `data` | Where does data live, and for how long? | Tables, storage, cache rules | Records, how they connect, who can read them |
-| `operations` | How does it go live and recover? | Build, hosting, logs, backups | The release path and a map of failures |
-| `business` | How does work move between people? | Roles, statuses, approvals, then you | One lane per person. It asks you at most 5 questions |
-| `change` | What does this pull request touch? | The difference between two versions, and the decision behind it | One picture with new, changed and removed parts |
+<details>
+<summary><b>How it stays honest</b></summary>
+<br>
 
-### Judge
+- **Proof for every card and arrow.** A small file beside your diagrams says which file, or which dated check, each one came from. A missing file, a line that doesn't exist or a vague reason stops the save.
+- **The right copy.** Before drawing, it compares your folder with the server and warns you when it is behind or was replaced by another project.
+- **Dashed means not certain.** Missing, planned or unconfirmed parts are never drawn as solid.
+- **Checked twice.** A script looks for crossing arrows and text that doesn't fit. Then Claude looks at the picture.
+- **Updates stay small.** The script behind each drawing is kept, so an update changes only what is no longer true. Changed comments and blank lines don't count as changes in most languages.
+- **Your edits are safe.** What you moved, wrote or recoloured by hand is carried into the next version. When an edit no longer fits, Cerebro asks. Old versions go to `_Archive`.
+- **One click to the code.** When the project is on GitHub, a card opens the exact lines it came from.
+</details>
 
-| Mode | Question | What it looks at | What it draws |
-|---|---|---|---|
-| `audit` | Which design choices will hurt later? | Ownership, failures, coupling | Findings ranked: fix now, plan it, small, solid |
-| `security` | Who can get in, and what stops them? | Every way in, and its check | Each border with its guard. Attack details never go in the drawing |
-| `performance` | Where does the time go? | Real measurements only | A timeline with the waits that matter in red |
+<details>
+<summary><b>What it never does</b></summary>
+<br>
 
-### Decide
+- Change your project, its hosting or its accounts
+- Open files that hold passwords or keys
+- Attack or load-test a live system
+- Upload or post anything, unless you ask for a pull request comment and approve it
+- Save a diagram with an email address, phone number, licence key or password-like token it recognises, or the full name of someone in the project's Git history. It can't recognise other people's names
+</details>
 
-| Mode | Question | What it looks at | What it draws |
-|---|---|---|---|
-| `design` | How should we build this, and why? | Rough numbers, promises, open findings | Options side by side, one suggestion, and what would change it |
-| `blueprint` | What are we going to build, for whom, in which order? | Your idea, and your answers to at most 7 questions | Up to six sides of a project before it has code: scope, journeys, screens, data, architecture, roadmap. Then a task list, if you want one |
-
-A small question gets a short answer, not a diagram.
-
-## How the modes work together
-
-Each step reuses what the one before it found:
-
-1. **Understand** the project. Every box gets a line of proof.
-2. **Judge** it. The findings are kept, so a weak point you accepted isn't raised again as new.
-3. **Decide** with `design`. It must deal with the open findings it touches. The decision is saved with 3 to 7 checks, so you can stop and resume another day.
-4. **Build it.** That is a separate request.
-5. **Check** with `change`: each check of the decision is answered with a line of code, or named as missing.
-6. **Refresh** the diagrams that are now out of date.
-
-You can start anywhere. Nothing is required first.
+**It can still be wrong.** The scripts see that a file or an answer exists, not that it proves the box. Claude judges that. For a decision that matters, open the proof and check it. The `blueprint` mode is new: it has been tried with made-up owners, not yet with a real one.
 
 ## Names you can find again
 
@@ -161,36 +337,47 @@ your diagrams folder/
 
 **For people without Excalidraw,** send them the one web page from `_Share`. It works offline and holds every diagram of the project. Cerebro never uploads it.
 
-## Why you can trust a box
+## Questions
 
-- **Proof for every card and arrow.** A small file beside your diagrams says which file, or which dated check, each one came from. A missing file, a line that doesn't exist or a vague reason stops the save.
-- **The right copy.** Before drawing, it compares your folder with the server and warns you when it is behind or was replaced by another project.
-- **Dashed means not certain.** Missing, planned or unconfirmed parts are never drawn as solid.
-- **Checked twice.** A script looks for crossing arrows and text that doesn't fit. Then Claude looks at the picture.
-- **Updates stay small.** The script behind each drawing is kept, so an update changes only what is no longer true. Changed comments and blank lines don't count as changes in most languages.
-- **Your edits are safe.** What you moved, wrote or recoloured by hand is carried into the next version. When an edit no longer fits, Cerebro asks. Old versions go to `_Archive`.
-- **One click to the code.** When the project is on GitHub, a card opens the exact lines it came from.
+<details>
+<summary><b>I'm not a developer. Can I use it?</b></summary>
+<br>
 
-It can still be wrong. The script sees that a file exists, not that it proves the box: Claude judges that. For a decision that matters, open the proof and check it.
+Yes, for planning. `blueprint` asks in plain words and draws what it understood. You still need someone, or an AI app, to build it.
+</details>
 
-## What it never does
+<details>
+<summary><b>Does it write the code?</b></summary>
+<br>
 
-- Change your project, its hosting or its accounts
-- Open files that hold passwords or keys
-- Attack or load-test a live system
-- Upload or post anything, unless you ask for a pull request comment and approve it
-- Save a diagram with an email address, phone number, licence key or password-like token it recognises, or the full name of someone in the project's Git history. It can't recognise other people's names
+No. It gives whoever builds it a list where every task has a check. Ask your AI app to build from that list, one step at a time.
+</details>
 
-## If something goes wrong
+<details>
+<summary><b>Is my code sent somewhere?</b></summary>
+<br>
+
+Cerebro uploads nothing by itself. Your AI app reads your code as it always does, under its own terms.
+</details>
+
+<details>
+<summary><b>How do I share a drawing with someone without Excalidraw?</b></summary>
+<br>
+
+Send the web page from `_Share`. It holds every drawing of the project and works offline.
+</details>
+
+<details>
+<summary><b>Something went wrong</b></summary>
+<br>
 
 | You see | Do this |
 |---|---|
 | "First run" or "NOT READY" | Tell Claude which folder to use, or ask it to run Cerebro's setup |
-| "NO PREVIEW" | Install Edge, Chrome or Chromium. Diagrams still work without it |
+| "NO PREVIEW" | Install Edge, Chrome or Chromium. Drawings still work without it |
 | Wrong project name | Ask: "rename this project in Cerebro to ..." |
-| Diagrams saved in the wrong place | Ask: "change the Cerebro folder to ..." |
-
-To update Cerebro, run the install command again. What is new is in the [changelog](CHANGELOG.md).
+| Drawings saved in the wrong place | Ask: "change the Cerebro folder to ..." |
+</details>
 
 ## Credits
 
@@ -208,6 +395,4 @@ The preview uses [Excalidraw](https://github.com/excalidraw/excalidraw) and its 
 
 Reports of a wrong box are the most useful ones. See [CONTRIBUTING.md](CONTRIBUTING.md).
 
-## Licence
-
-[MIT](LICENSE). Parts by others are listed in [THIRD-PARTY-NOTICES.md](THIRD-PARTY-NOTICES.md).
+[MIT licence](LICENSE). Parts by others are listed in [THIRD-PARTY-NOTICES.md](THIRD-PARTY-NOTICES.md).
