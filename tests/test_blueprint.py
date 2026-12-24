@@ -51,15 +51,27 @@ for name,change,says in [
   ("helps a stranger",lambda p:p["features"][0].update(helps=["Boss"]),"helps 'Boss'"),
   ("a trial without a check",lambda p:p["steps"].append(dict(name="Try with 5 buyers",features=[],result="we know if they use it")),"give it a 'check'"),
   ("a word instead of yes or no",lambda p:p["features"][0].update(by_hand="yes"),"true or false"),
+  ("agreed without naming the yes",lambda p:p.update(status="agreed"),"its number in 'agreed_in'"),
+  ("agreed with an answer that isn't there",lambda p:p.update(status="agreed",agreed_in=9),"its number in 'agreed_in'"),
+  ("agreed with a no",lambda p:(p["answers"].update({"All of it?":"No, not like this"}),p.update(status="agreed",agreed_in=3)),"answer 3 is not a yes"),
+  ("a page that loads",lambda p:p["features"][0].update(check="The page loads correctly"),"needs a check that can fail"),
+  ("a table as a step",lambda p:p["steps"][1].update(name="Create the database tables"),"is a layer"),
+  ("the public as a user",lambda p:p["people"].append(dict(name="The public",wants="bread")),"not a user you can ask"),
+  ("running out of time",lambda p:p["risks"][0].update(risk="We may run out of time"),"true for every project"),
+  ("the same person does it twice",lambda p:p["features"][1].update(who=p["features"][0]["who"],does=p["features"][0]["does"]),"is there twice"),
   ("agreed without a word from the user",lambda p:(p.update(status="agreed"),p.pop("answers")),"without the user's word"),
   ("a person without a wish",lambda p:p["people"][0].pop("wants"),"people 1: 'wants' is empty")]:
     c,o=but(change);ok(name,c!=0 and "NOT SAVED" in o and says in o and "Traceback" not in o,o)
 for name,p in [("a list",[1]),("not JSON","{"),("empty",{}),("numbers",dict(PLAN,goal=3,people=[3],success=[3]))]:
     c,o=save(p);ok("refused calmly: "+name,c!=0 and "NOT SAVED" in o and "Traceback" not in o,o)
 c,o=but(lambda p:(p["promises"][0].pop("for"),p["features"].extend(dict(id=f"F{i}",who="Buyer",does=f"Pay {i} in cash",when="first",check="the money is in the drawer",by_hand=True) for i in range(10,18)),p["steps"][1]["features"].extend(f"F{i}" for i in range(10,18))));ok("hand work doesn't count as building, and a loose promise is named",c==0 and "don't name their features in 'for'" in o and "An order is never lost" in o,o)
+c,o=but(lambda p:(p["features"][0].update(check="二人が同時に注文すると一人は断られる"),p["steps"][0].update(result="店主は注文を見る"),p["features"][1].update(does=p["features"][0]["does"],check="Bell rings"),p["steps"][1].update(name="Set up the server"),p["risks"][0].update(risk="It takes too long.")));ok("odd but fair wording",c==0,o)
+c,o=but(lambda p:p.update(fixed=["mails come from info@bakery.example"]));ok("an address is refused",c!=0 and "email" in o,o)
+pj=T/"mail.json";q=json.loads(json.dumps(PLAN));q["fixed"]=["mails come from info@bakery.example"];pj.write_text(json.dumps(q),"utf-8");c,o=run("blueprint.py","save",pj,"--allow","info@bakery.example");ok("an address they agreed to",c==0,o)
+c,o=but(lambda p:p["features"][0].update(does="Payments"));ok("a feature without a verb","Start with a verb: Payments" in o,o)
 c,o=but(lambda p:p.pop("promises"));ok("no promises","LOOK: no promises" in o,o)
 c,o=but(lambda p:(p.update(risks=[],success=[]),p["features"].pop()));ok("advice, not a refusal",c==0 and "LOOK: no risks" in o and "LOOK: nothing is left for later" in o and "LOOK: nothing says how" in o,o)
-c,o=but(lambda p:(p.update(status="agreed"),p["features"].append(dict(id="F4",who="Buyer",does="Pay in cash",when="first",check="the money is in the drawer",by_hand=True)),p["steps"][0]["features"].append("F4"),p["steps"].append(dict(name="Try with 5 buyers",features=[],result="we know if they use it",check="five buyers order twice without help"))));ok("work by hand, a trial and fixed facts are fine",c==0 and "Fixed: open before Easter" in o and "Step 3: Try with 5 buyers" in o,o)
+c,o=but(lambda p:(p.update(status="agreed",agreed_in=2),p["features"].append(dict(id="F4",who="Buyer",does="Pay in cash",when="first",check="the money is in the drawer",by_hand=True)),p["steps"][0]["features"].append("F4"),p["steps"].append(dict(name="Try with 5 buyers",features=[],result="we know if they use it",check="five buyers order twice without help"))));ok("work by hand, a trial and fixed facts are fine",c==0 and "Fixed: open before Easter" in o and "Step 3: Try with 5 buyers" in o,o)
 c,o=but(lambda p:(p["people"].append(dict(name="Buyer without a phone",wants="bread too")),p["features"][0].pop("check") and p["features"][0].update(check="Mr Smith sees the order"),p["screens"].pop(),p["records"][0].pop("holds")));ok("says who and what is forgotten",c==0 and all(x in o for x in ("nothing for: Buyer without a phone","no screen or outside service lets anyone do F2","may see them: Order","Mr Smith")),o)
 c,o=but(lambda p:(p["people"].append(dict(name="Buyer without a phone",wants="bread too")),p["features"][1].update(helps=["Buyer without a phone"])));ok("helped by someone else counts",c==0 and "nothing for" not in o,o)
 # --- drawing it: solid is what the user said, dashed what Cerebro suggests
@@ -84,8 +96,11 @@ for f in D.glob("SHP-02*"): f.unlink()
 c,o=but(lambda p:p["promises"][0].update(check="pull the plug after pressing Order, and it is still there"));ok("saved before the plan changed","changed after these were saved: SHP-01" in o,o)
 c,o=but(lambda p:p["features"][0].update(does="Order a cake"));ok("an old name","SHP-01 calls F1 'Order bread', and the plan says 'Order a cake'" in o,o)
 c,o=but(lambda p:(p["features"][0].update(id="F8"),p["promises"][0].update({"for":["F8"]}),[r["for"].__setitem__(r["for"].index("F1"),"F8") for k in ("screens","records","outside") for r in p[k] if "F1" in r["for"]],p["steps"][0].update(features=["F8"])));ok("a dropped feature","SHP-01 still shows 'Order bread' (F1), which is not in the plan" in o,o)
-c,o=save(json.dumps(PLAN).replace("Baker","Shopkeeper").replace("baker","shopkeeper"));ok("an old word on a card without a tag","SHP-01 still says: baker." in o,o)
-f=D/"_Cerebro/SHP blueprint.json";c,o=save(f.read_text("utf-8"));ok("a saved plan can be saved again, and still knows the old word",c==0 and "SHP-01 still says: baker." in o,o)
+c,o=save(json.dumps(PLAN).replace("Baker","Shopkeeper").replace("baker","shopkeeper"));ok("an old word on a card without a tag","'baker' was in a name you dropped" in o and "stands in SHP-01" in o,o)
+f=D/"_Cerebro/SHP blueprint.json";c,o=save(f.read_text("utf-8"));ok("a saved plan can be saved again, and still knows the old word",c==0 and "'baker' was in a name you dropped" in o,o)
+q=json.loads(f.read_text("utf-8"));q["still_right"]=["Baker"];c,o=save(q);ok("a word they looked at and kept",c==0 and "'baker' was" not in o,o)
+but(lambda p:p["people"].append(dict(name="School office",wants="bread for lunch")));c,o=but(lambda p:(p.update(waiting=["Does the office pay?"]),p["features"][1].update(does="See the orders of the office")));ok("someone who left, while the plan still has the word","'office' was in a name you dropped" in o and "the plan, waiting 1" in o and "the plan, features 2 does" in o,o)
+c,o=but(lambda p:p["people"][1].update(name="Bakers") or p["features"][1].update(who="Bakers"));ok("one or many is the same word","'baker' was" not in o,o)
 c,o=save(json.dumps(PLAN).replace('"F1"','"1"'));ok("a bare number as id",c!=0 and "such as F1" in o and "Traceback" not in o,o)
 c,o=save(PLAN);ok("the same plan again is not old","changed after" not in o,o)
 def state(): return next(l for l in run("project.py")[1].splitlines() if l.strip().startswith("SHP-01"))
@@ -93,9 +108,9 @@ l=state();ok("no code yet",l.endswith("a plan, and no code was added since"),l);
 # --- the task list
 to=P/"docs/plans/first.md";c,o=run("blueprint.py","tasks",to);ok("only an agreed plan becomes tasks",c!=0 and "hasn't agreed" in o and not to.exists(),o)
 dec=T/"d.json";dec.write_text(json.dumps(dict(question="Where do orders live?",status="chosen",choice="One table",because="40 orders a day",checks=["the order is saved before the mail goes out"])),"utf-8");run("decisions.py","save","02",dec)
-def agree(p): p.update(status="agreed",decision="02",risks=p["risks"]+[dict(risk="Nobody comes back.",test="ten orders, count who returns",step="Ordering",when="after")])
+def agree(p): p.update(status="agreed",answers=p["answers"]|{"All of it?":"Yes, agreed"},agreed_in=3,decision="02",still_right=["phone"],risks=p["risks"]+[dict(risk="Nobody comes back.",test="ten orders, count who returns",step="Ordering",when="after")])
 o_=json.loads(dec.read_text("utf-8"));dec.write_text(json.dumps(o_|{"status":"open"}),"utf-8");run("decisions.py","save","02",dec);c,o=but(agree);ok("agreed, but the way to build it is open",c!=0 and "while decision 02 is open" in o,o)
-dec.write_text(json.dumps(o_|{"choice":"One table for the customer"}),"utf-8");run("decisions.py","save","02",dec);c,o=but(lambda p:(agree(p),p["people"][0].update(name="Customer"),[f.update(who="Customer") for f in p["features"] if f["who"]=="Buyer"]));c,o=but(agree);ok("an old name in the decision","decision 02 still says: customer" in o,o)
+dec.write_text(json.dumps(o_|{"choice":"One table for the customer"}),"utf-8");run("decisions.py","save","02",dec);c,o=but(lambda p:(agree(p),p["people"][0].update(name="Customer"),[f.update(who="Customer") for f in p["features"] if f["who"]=="Buyer"]));c,o=but(agree);ok("an old name in the decision","'customer' was in a name you dropped" in o and "decision 02, choice" in o,o)
 dec.write_text(json.dumps(o_),"utf-8");run("decisions.py","save","02",dec)
 c,o=but(agree);ok("agreed",c==0 and "decision SHP-02" in o,o)
 c,o=run("blueprint.py","tasks",to);ok("no tasks from old pictures",c!=0 and "NOT WRITTEN" in o and "SHP-01" in o and not to.exists(),o)
@@ -105,13 +120,17 @@ c,o=run("blueprint.py","tasks",to);ok("no tasks while a feature is in no picture
 nf=D/"_Cerebro/SHP.json";draw('K("blue","code","Order bread","x",k="F1"),K("blue","code","See the orders","x",k="F2")',"- Order bread => from you: 24 Dec, agreed\n- See the orders => from you: 24 Dec, agreed")
 new=nf.read_text("utf-8");note=json.loads(new);note["diagrams"]["01"].pop("blueprint");nf.write_text(json.dumps(note),"utf-8");c,o=run("blueprint.py","tasks",to);ok("a picture without a mark counts as old",c!=0 and "changed after these were saved: SHP-01" in o,o);nf.write_text(new,"utf-8")
 c,o=run("blueprint.py","tasks",to);t=to.read_text("utf-8") if to.exists() else ""
-ok("tasks in order, each with a check",c==0 and "7 tasks in 2 steps" in o and [l[6:9] for l in t.splitlines() if l.startswith("- [ ]")]==[f"R{i}." for i in range(1,8)] and t.count("→ check: ")==7,o+t)
+ok("tasks in order, each with a check",c==0 and "8 tasks in 2 steps" in o and [l[6:9] for l in t.splitlines() if l.startswith("- [ ]")]==[f"R{i}." for i in range(1,9)] and t.count("→ check: ")==8,o+t)
 at=[t.rfind(x) for x in ("Buyers keep phoning","Buyer: Order bread (F1)","Always true: An order is never lost","Nobody comes back","## Step 2")];ok("risk first, then the feature, its promise, and the risk that needs them",at==sorted(at) and at[0]>0,t)
-ok("holds what an outsider needs",all(x in t for x in ("**Goal:** Fewer phone orders","**Approach:** One table, because 40 orders a day","**Assumed:** about 40","**Not in this version:** Pay online","SHP-01 Plan","**Fixed:** open before Easter","**Person:** Buyer, wants bread kept aside","**Screen:** Order form (F1): the bread, and one button","**Record:** Order (F1, F2): name and bread. Belongs to the shop. Kept 1 year. Seen by the shop","**Outside service:** Mail service (F1)","**Must be built so that:** the order is saved before the mail")),t)
+ok("holds what an outsider needs",all(x in t for x in ("**Goal:** Fewer phone orders","**Approach:** One table, because 40 orders a day","**Assumed:** about 40","**Not in this version:** Pay online","SHP-01 Plan","**Fixed:** open before Easter","Nothing is kept too long: Order (1 year)","**Person:** Buyer, wants bread kept aside","**Screen:** Order form (F1): the bread, and one button","**Record:** Order (F1, F2): name and bread. Belongs to the shop. Kept 1 year. Seen by the shop","**Outside service:** Mail service (F1)","**Must be built so that:** the order is saved before the mail")),t)
+k=T/"SHP-03.py";k.write_text('from kit import *\nd=D(1)\nd.head("lock","blue","SHP-03: Corner Shop, roadmap","Nothing is built yet")\nr,y=d.zrow(0,"blue","Z",[K("blue","code","Order bread","Ordering, Baking list",k="F1")])\nd.key(y+30)\nd.save("SHP-03.excalidraw")\n',"utf-8")
+m=T/"SHP-03.md";m.write_text("- Order bread => from you: 24 Dec, agreed\n","utf-8");c,o=run("publish.py","SHP","03","Roadmap","blueprint",k,m);ok("the key must say what dashed means here",c!=0 and "Dashed: suggested, not agreed yet" in o,o)
+k.write_text(k.read_text("utf-8").replace("d.key(y+30)",'d.key(y+30,"Dashed: suggested, not agreed yet")'),"utf-8");c,o=run("publish.py","SHP","03","Roadmap","blueprint",k,m);ok("the right key",c==0,o)
+t2=P/"docs/plans/second.md";c,o=run("blueprint.py","tasks",t2);ok("Scope and Roadmap each have to be complete",c!=0 and "SHP-03 (Roadmap) doesn't show: See the orders" in o and "no picture has Scope in its purpose" in o and not t2.exists(),o)
 to.write_text("- [x] R1. done\n","utf-8");c,o=run("blueprint.py","tasks",to);ok("never over finished tasks",c!=0 and "is there already" in o and to.read_text("utf-8")=="- [x] R1. done\n",o)
 c,o=run("project.py","rename","Corner Bakery");ok("rename says which pictures still show the old name",c==0 and "still says 'Corner Shop': SHP-01" in o,o)
-for more,want in (("",0),(",dash=True",2)):
-    f=T/"L.py";f.write_text('from kit import *\nd=D(1)\nd.lanes(0,[("A","blue","person"),("B","blue","person")],[dict(l=0,c=0,card=K("blue","code","One","x"),to=[1]),dict(l=0,c=1,card=K("blue","code","Two","x",True),to=[2]),dict(l=1,c=1,card=K("blue","code","Three","x"),to=[3]),dict(l=1,c=2,card=K("blue","code","Four","x"))],4'+more+')\nd.save("L.excalidraw")\n',"utf-8");run("draw.py",f)
+for more,want,own in (("",0,"[2]"),(",dash=True",2,"[2]"),("",1,"[(2,None,0,True)]")):
+    f=T/"L.py";f.write_text('from kit import *\nd=D(1)\nd.lanes(0,[("A","blue","person"),("B","blue","person")],[dict(l=0,c=0,card=K("blue","code","One","x"),to=[1]),dict(l=0,c=1,card=K("blue","code","Two","x",True),to='+own+'),dict(l=1,c=1,card=K("blue","code","Three","x"),to=[3]),dict(l=1,c=2,card=K("blue","code","Four","x"))],4'+more+')\nd.save("L.excalidraw")\n',"utf-8");run("draw.py",f)
     e=[x for x in json.loads((T/"L.excalidraw").read_text("utf-8"))["elements"] if x["type"]=="arrow"];ok("lanes draw dashed arrows only when asked",len(e)==3 and sum(x["strokeStyle"]=="dashed" for x in e)==want,str(e)[:300])
 c,o=run("blueprint.py","nonsense");ok("wrong use",c!=0 and "Use:" in o and "Traceback" not in o,o)
 done()

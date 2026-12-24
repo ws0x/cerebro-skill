@@ -93,7 +93,7 @@ def unproved(elements, proof, root, mode):
         if (a, b) not in steps:
             wrong.append(f"no proof for the arrow '{a} -> {b}'" + (". The proof has it the other way round" if (b, a) in steps else ""))
         elif s.OPEN.match(steps[a, b]) and not dashed and not cards.get(a) and not cards.get(b):
-            wrong.append(f"the arrow '{a} -> {b}' is not a fact yet, so draw it dashed")
+            wrong.append(f"the arrow '{a} -> {b}' is not a fact yet, so draw it dashed: dash=True, or in lanes (step, label, 0, True)")
     known = set(cards) | {t for t in proof if t.startswith("bar:")}
     drawn = {(a, b) for a, b, _ in arrows}
     spare = [t for t in proof if t not in known and "->" not in t] + [f"{a} -> {b}" for a, b in steps if (a, b) not in drawn]
@@ -155,6 +155,8 @@ def main():
     wrong += missing
     plan = s.blueprint(a.code)
     if a.mode == "blueprint":
+        if any("Dashed: missing" in e.get("text", "") for e in elements):
+            wrong.append('the colour key says dashed is missing. Here it is a suggestion: d.key(y, "Dashed: suggested, not agreed yet")')
         wrong += s.unsaid(proof, plan) if plan else ["the plan behind this blueprint is not saved yet. Save it with blueprint.py first"]
     elif a.mode == "design" and plan.get("decision") == a.number:  # the architecture side of the same plan
         wrong += s.unsaid(proof, plan)

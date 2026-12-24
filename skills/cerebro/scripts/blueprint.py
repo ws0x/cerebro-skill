@@ -16,10 +16,11 @@ plan.json, where every list may be left out when the project has none, except pe
  "outside":  [{"name": "SMS service", "for": ["F3"], "if_down": "what the person sees, and what happens to the work"}],
  "steps":    [{"name": "Booking works", "features": ["F1"], "result": "what someone can do after it"}],
  "risks":    [{"risk": "...", "test": "the cheapest way to find out", "step": "Booking works", "when": "before" or "after"}],
- "decision": "05", "answers": {"question": "answer"}, "waiting": ["still to be answered"], "assumed": ["..."]}
+ "decision": "05", "answers": {"question": "answer"}, "agreed_in": 9, "waiting": ["still to be answered"], "assumed": ["..."],
+ "size": ["40 visits a day, all in the morning"], "still_right": ["a dropped word that is right where it stands"]}
 
-"agreed" needs the user's word in answers, nothing left in waiting, and a chosen decision if there is one.
-May be left out: "fixed", a promise's "for", and "shows", "holds" and "seen_by", but whoever builds it needs the last three.
+"agreed" needs "agreed_in", the number of the answer in which they say yes to the whole plan, nothing left in waiting, and a chosen decision if there is one.
+Screens may have "says", for when they are empty or fail. May be left out: "fixed", "size", a promise's "for", and "shows", "holds" and "seen_by", but whoever builds it needs the last three.
 A feature may have "helps": ["Patient without a phone"] when someone else does it for them, and "by_hand": true when it
 happens outside the software, such as paying cash. A step that builds nothing, such as a trial with 5 people, has
 "features": [] and its own "check". A risk is tested before its step is built, or "after" when the test needs what the step builds.
@@ -40,14 +41,15 @@ SHAPE = {
     "screens": (("name",), "for"), "records": (("name", "owner", "kept"), "for"), "outside": (("name", "if_down"), "for"),
     "steps": (("name", "result"), "features"), "risks": (("risk", "test", "step"), None),
 }
-MAY = {"features": ("check", "why"), "screens": ("shows",), "records": ("holds", "seen_by"), "steps": ("check",), "risks": ("when",)}
+MAY = {"features": ("check", "why"), "screens": ("shows", "says"), "records": ("holds", "seen_by"), "steps": ("check",), "risks": ("when",)}
 LISTS = {"features": ("helps",), "promises": ("for",)}  # may be left out
-WORDS = ("success", "fixed", "waiting", "assumed")
+WORDS = ("success", "fixed", "size", "waiting", "assumed", "still_right")
 MUST = ("people", "features", "steps")
-EMPTY = set("it this that they the a an all is are be works work working well good great fine ok okay nice always everything correctly properly right done finished ready as expected should must will yes no and or very fast easy".split())
-LAYERS = set("backend frontend back front end database db server api setup set up infrastructure build make the a and".split())
-NOBODY = set("everyone everybody anyone anybody people person user users all the".split())
-DELAYS = set("delay delays delayed late too not no enough time takes long longer budget bugs running out of money it is we are the".split())
+EMPTY = set("it this that they the a an all is are be works work working well good great fine ok okay nice always everything correctly properly right done finished ready as expected should must will yes no and or very fast easy page pages load loads now so".split())
+LAYERS = set("backend frontend back front end database databases table tables db server infrastructure build create make work the a and".split())
+SMALL = set("the and for its his her our own out off per from with without into over who what when that this these has have can not all one two new".split())
+NOBODY = set("everyone everybody anyone anybody people person public user users all kinds of the".split())
+DELAYS = set("delay delays delayed late too not no enough time budget bugs running run out of money it is we are the may might could can there be".split())
 
 
 def only(text, words):
@@ -56,7 +58,7 @@ def only(text, words):
 
 
 def vague(text):
-    return len(text.split()) < 3 or only(text, EMPTY)
+    return len(text) < 6 or text.isascii() and len(text.split()) < 2 or only(text, EMPTY)
 
 
 def full(x):
@@ -67,7 +69,7 @@ def form(p):
     """Wrong types and missing fields. Everything after this may trust the form."""
     if not isinstance(p, dict):
         return ["the file must hold one object"]
-    wrong = [f"unknown: {', '.join(sorted(extra))}"] if (extra := set(p) - set(SHAPE) - set(WORDS) - {"status", "goal", "decision", "answers"}) else []
+    wrong = [f"unknown: {', '.join(sorted(extra))}"] if (extra := set(p) - set(SHAPE) - set(WORDS) - {"status", "goal", "decision", "answers", "agreed_in"}) else []
     wrong += ["'status' is open or agreed"] * (p.get("status") not in ("open", "agreed")) + ["'goal' is empty"] * (not full(p.get("goal")))
     wrong += [f"'{k}' must be a list of sentences" for k in WORDS if not isinstance(p.get(k, []), list) or not all(map(full, p.get(k, [])))]
     wrong += ["'answers' must hold a text for each question"] * (not isinstance(p.get("answers", {}), dict) or not all(map(full, p.get("answers", {}).values()))) + ["'decision' is a diagram number, such as 05"] * (not isinstance(p.get("decision", ""), str))
@@ -96,9 +98,11 @@ def form(p):
 def gaps(p, decisions):
     """Where the parts of the plan don't fit together. This is what a set of separate drawings would hide."""
     wrong = []
-    for k, key in (("people", "name"), ("features", "id"), ("features", "does"), ("screens", "name"), ("records", "name"), ("steps", "name")):
+    for k, key in (("people", "name"), ("features", "id"), ("screens", "name"), ("records", "name"), ("steps", "name")):
         names = [s.flat(r[key]) for r in p.get(k, [])]
         wrong += [f"{k}: '{n}' is there twice" for n in sorted({n for n in names if names.count(n) > 1})]
+    done = [(f["who"], s.flat(f["does"])) for f in p["features"]]
+    wrong += [f"features: '{who}: {does}' is there twice" for who, does in sorted({x for x in done if done.count(x) > 1})]
     people, steps = {r["name"] for r in p["people"]}, [r["name"] for r in p["steps"]]
     wrong += [f"people: '{n}' is not a user you can ask. Say who" for n in sorted(people) if only(n, NOBODY)]
     first = {f["id"] for f in p["features"] if f["when"] == "first"}
@@ -150,7 +154,11 @@ def gaps(p, decisions):
         wrong.append(f"there is no saved decision {p['decision']}. Save it with decisions.py first, or leave 'decision' out until then")
     if p["status"] == "agreed":
         wrong += ["it can't be agreed while something is still to be answered"] * bool(p.get("waiting"))
-        wrong += ["it can't be agreed without the user's word in 'answers'"] * (not p.get("answers"))
+        told, at = list(p.get("answers", {}).values()), p.get("agreed_in")
+        if type(at) is not int or not 1 <= at <= len(told):
+            wrong.append(f"it can't be agreed without the user's yes. Put their words in 'answers', and its number in 'agreed_in' (now 1 to {len(told)})" if told else "it can't be agreed without the user's word in 'answers'")
+        elif re.match(r"\W*(no|not|nope|never|nein)\b", told[at - 1], re.I):
+            wrong.append(f"answer {at} is not a yes: \"{told[at - 1]}\"")
         wrong += [f"it can't be agreed while decision {p.get('decision')} is open. Save that as chosen first"] * (decisions.get(p.get("decision"), {}).get("status") == "open")
     return wrong
 
@@ -173,6 +181,8 @@ def advice(p):
         yield f"whoever builds it can't tell what these show or hold, or who may see them: {', '.join(dict.fromkeys(bare))}"
     if names := sorted(set(re.findall(r"\b(?:Mr|Mrs|Ms|Miss|Dr)\.? [A-Z]\w+", json.dumps(p, ensure_ascii=False)))):
         yield f"a person's name: {', '.join(names)}. Write their role, because the plan and its task list get shared"
+    if bare := [f["does"] for f in p["features"] if f["does"].isascii() and len(f["does"].split()) < 2]:
+        yield f"what does the person do here? Start with a verb: {', '.join(bare)}"
     if len(first) == len(p["features"]):
         yield "nothing is left for later or never. A scope that leaves nothing out hasn't been decided"
     for r in p["steps"]:
@@ -195,12 +205,15 @@ def pictures(code, note, p):
             for f in s.files(code) if (n := s.FILE.match(f.name).group(2)) in ours}
 
 
-def undrawn(drawn, p):
-    """Names in the plan that no diagram shows. Whole words with the same capitals, so 'homes' does not show 'Home'."""
+def absent(drawn, names):
+    """Names that none of these pictures show. Whole words with the same capitals, so 'homes' does not show 'Home'."""
     text = " ".join(" ".join(e["text"].split()) for els in drawn.values() for e in els if e["type"] == "text")
-    names = [r["name"] for k in ("people", "screens", "records", "outside", "steps") for r in p.get(k, [])]
-    names += [f["does"] for f in p["features"]] + [r["text"] for r in p.get("promises", [])]
     return [n for n in dict.fromkeys(names) if not re.search(rf"(?<!\w){re.escape(' '.join(n.split()))}(?!\w)", text)]
+
+
+def undrawn(drawn, p):
+    names = [r["name"] for k in ("people", "screens", "records", "outside", "steps") for r in p.get(k, [])]
+    return absent(drawn, names + [f["does"] for f in p["features"]] + [r["text"] for r in p.get("promises", [])])
 
 
 def behind(code, note, p, drawn):
@@ -229,35 +242,77 @@ def behind(code, note, p, drawn):
     return out
 
 
+def words(rows):
+    """The telling words in these names. A feature starts with a verb, which says little."""
+    names = [r["name"] if "name" in r else r["does"].partition(" ")[2] for r in rows]
+    return {w for n in names for w in re.findall(r"\w+", n.lower()) if len(w) > (2 if w.isascii() else 1) and w not in SMALL and not w.isdigit()}
+
+
+def near(found):
+    """These words, and the same ones for one or for many."""
+    return found | {w + "s" for w in found} | {w[:-1] for w in found if w.endswith("s")}
+
+
 def gone(was, p):
-    """Words from old names that the plan doesn't use any more, now or since an earlier save."""
-    def words(plan):
-        return {w for k in ("people", "features", "screens", "records", "outside", "steps") for r in plan.get(k, []) for w in re.findall(r"\w{4,}", (r.get("name") or r["does"]).lower())}
-    now = json.dumps({k: v for k, v in p.items() if k != "answers"}, ensure_ascii=False)
-    old = (words(was) | set(was.get("gone", []))) - words(p)
-    return sorted(old - set(still(old, now)))
+    """Words from names that were dropped or renamed, now or since an earlier save. A person who left is remembered even if a feature still has the word."""
+    before = was.get("gone") if isinstance(was.get("gone"), dict) else {}
+    other = lambda plan: words([r for k in ("features", "screens", "records", "outside", "steps") for r in plan.get(k, [])])  # noqa: E731
+    people = (words(was.get("people", [])) | set(before.get("people", []))) - near(words(p["people"]))
+    rest = (other(was) | set(before.get("other", []))) - near(other(p) | words(p["people"])) - people
+    return {"people": sorted(people), "other": sorted(rest)}
 
 
-def still(words, text):
-    return [w for w in sorted(words) if re.search(rf"\b{re.escape(w)}s?\b", text.lower())]
+def lines(x, at=""):
+    """Every text in the plan or a decision, with its place."""
+    if isinstance(x, str):
+        yield at, x
+    for k, v in x.items() if isinstance(x, dict) else enumerate(x, 1) if isinstance(x, list) else ():
+        yield from lines(v, f"{at} {k}".strip())
 
 
 def leftover(code, p, drawn):
-    """Where the old words still stand. Untagged cards and tables too, so it can be a word that is still right."""
-    decision = s.decisions(code).get(p.get("decision"), {})
-    if old := still(p.get("gone", []), json.dumps({k: decision.get(k) for k in ("question", "choice", "because", "checks")}, ensure_ascii=False)):
-        print(f"LOOK: decision {p['decision']} still says: {', '.join(old)}. Change it there too, because the task list quotes it")
-    for n, els in sorted(drawn.items()):
-        if old := still(p.get("gone", []), " ".join(" ".join(e["text"].split()) for e in els if e["type"] == "text")):
-            print(f"LOOK: {code}-{n} still says: {', '.join(old)}. The plan doesn't use that word any more. Is it an old name?")
+    """Where dropped or renamed words still stand: in the plan, its decision and every card and table."""
+    before = p["gone"] if isinstance(p.get("gone"), dict) else {}
+    old = {w for ws in before.values() for w in ws} - {w.lower() for w in p.get("still_right", [])}
+    chosen = s.decisions(code).get(p.get("decision"), {})
+    texts = [("the plan, " + at, x) for at, x in lines({k: v for k, v in p.items() if k not in ("answers", "gone", "still_right", "status", "date", "decision")})]
+    texts += [(f"decision {p.get('decision')}, {at}", x) for at, x in lines({k: chosen[k] for k in ("question", "choice", "because", "checks") if chosen.get(k)})]
+    texts += [(f"{code}-{n}", " ".join(e["text"].split())) for n, els in sorted(drawn.items()) for e in els if e["type"] == "text"]
+    out = []
+    for w in sorted(old):
+        rx = re.compile(rf"\b{re.escape(w[:-1] if w.endswith('s') and len(w) > 4 else w)}s?\b" if w.isascii() else re.escape(w), re.I)
+        places = {}
+        for at, x in texts:
+            if m := rx.search(x):
+                places.setdefault(at, []).append(("..." if m.start() > 25 else "") + x[max(0, m.start() - 25):m.end() + 25].strip() + ("..." if m.end() + 25 < len(x) else ""))
+        if places:
+            out.append(f"'{w}' was in a name you dropped or changed, and still stands in " + "; ".join(f"{at}: \"{xs[0]}\"" + (f" and {len(xs) - 1} more" if len(xs) > 1 else "") for at, xs in places.items())
+                       + f". Change it there. If every one is right, add \"{w}\" to 'still_right' in the plan")
+    return out
+
+
+def sides(code, note, p, drawn):
+    """Scope and Roadmap each have to be complete, because people read only one of them."""
+    ours = {n: note["diagrams"][n]["name"] for n in drawn if note["diagrams"][n]["mode"] == "blueprint"}
+    first = [f["does"] for f in p["features"] if f["when"] == "first"]
+    if len(ours) < 2:
+        return []
+    out = []
+    for word, names in (("Scope", [r["name"] for r in p["people"]] + [f["does"] for f in p["features"]]), ("Roadmap", [r["name"] for r in p["steps"]] + first)):
+        if not (mine := {n: drawn[n] for n, name in ours.items() if word.lower() in name.lower()}):
+            out.append(f"no picture has {word} in its purpose. Draw it, or save it again under its number with that word")
+        elif missing := absent(mine, names):
+            out.append(f"{code}-{', '.join(mine)} ({word}) doesn't show: {', '.join(missing)}")
+    return out
 
 
 def show(code, note, p):
     print(f"{code} blueprint, {p['status']} since {p['date']}\n  Goal: {p['goal']}")
     for x in p.get("success", []):
         print(f"  Worked if: {x}")
-    for x in p.get("fixed", []):
-        print(f"  Fixed: {x}")
+    for word, k in (("Fixed", "fixed"), ("Size", "size")):
+        for x in p.get(k, []):
+            print(f"  {word}: {x}")
     for r in p["people"]:
         print(f"  Person: {r['name']}, wants {r['wants']}")
     names = {f["id"]: f"{f['id']} {f['who']}: {f['does']}" for f in p["features"]}
@@ -276,7 +331,7 @@ def show(code, note, p):
     for r in p.get("risks", []):
         print(f"  Risk: {r['risk']} Find out {r.get('when', 'before')} building '{r['step']}': {r['test']}")
     for n, (q, a) in enumerate(p.get("answers", {}).items(), 1):
-        print(f"  Answer {n}: {q} {a}")
+        print(f"  Answer {n}{', their yes' if p['status'] == 'agreed' and n == p.get('agreed_in') else ''}: {q} {a}")
     for word, k in (("Assumed", "assumed"), ("Still to answer", "waiting")):
         for x in p.get(k, []):
             print(f"  {word}: {x}")
@@ -287,9 +342,8 @@ def show(code, note, p):
     drawn = pictures(code, note, p)
     if drawn and (missing := undrawn(drawn, p)):
         print("LOOK: no blueprint diagram shows: " + ", ".join(missing))
-    for x in behind(code, note, p, drawn):
+    for x in behind(code, note, p, drawn) + sides(code, note, p, drawn) + leftover(code, p, drawn):
         print(f"LOOK: {x}")
-    leftover(code, p, drawn)
     if not drawn:
         print("Diagrams: none yet")
 
@@ -299,7 +353,7 @@ def tasks(code, note, p):
     drawn = [f"{code}-{n} {note['diagrams'][n]['name']}" for n in sorted(pictures(code, note, p))]
     choice = s.decisions(code).get(p.get("decision", ""), {})
     out = [f"# {note['name']}: first version", "", f"Written {datetime.date.today():%Y-%m-%d} from the Cerebro blueprint {code}, agreed {p['date']}. Diagrams: {', '.join(drawn) or 'none'}" + (f". No Excalidraw needed: ask the owner for the page '{page.name}'" if drawn and (page := s.share_page(code, note)).is_file() else ""), "",
-           f"**Goal:** {p['goal']}", *(f"**Worked if:** {x}" for x in p.get("success", [])), *(f"**Fixed:** {x}" for x in p.get("fixed", [])),
+           f"**Goal:** {p['goal']}", *(f"**Worked if:** {x}" for x in p.get("success", [])), *(f"**Fixed:** {x}" for x in p.get("fixed", [])), *(f"**Size:** {x}" for x in p.get("size", [])),
            "**Now:** " + "nothing is built yet, only what this folder holds"]
     if choice.get("choice"):
         out += [f"**Approach:** {choice['choice']}, because {choice['because']}"]
@@ -308,7 +362,7 @@ def tasks(code, note, p):
     out += [f"**Not in this version:** {f['does']} ({f['when']}): {f['why']}" for f in p["features"] if f["when"] != "first"]
     ends = lambda x: x.strip().rstrip(".")  # noqa: E731
     parts = [f"**Person:** {r['name']}, wants {r['wants']}" for r in p["people"]]
-    parts += [f"**Screen:** {r['name']} ({', '.join(r['for'])})" + (f": {ends(r['shows'])}" if full(r.get("shows")) else "") for r in p.get("screens", [])]
+    parts += [f"**Screen:** {r['name']} ({', '.join(r['for'])})" + (f": {ends(r['shows'])}" if full(r.get("shows")) else "") + (f". Empty or failed: {ends(r['says'])}" if full(r.get("says")) else "") for r in p.get("screens", [])]
     parts += [f"**Record:** {r['name']} ({', '.join(r['for'])})" + (f": {ends(r['holds'])}" if full(r.get("holds")) else "") + f". Belongs to {ends(r['owner'])}. Kept {ends(r['kept'])}" + (f". Seen by {ends(r['seen_by'])}" if full(r.get("seen_by")) else "") for r in p.get("records", [])]
     parts += [f"**Outside service:** {r['name']} ({', '.join(r['for'])})" for r in p.get("outside", [])]
     out += ["", "## What it is made of", "", *parts]
@@ -325,6 +379,8 @@ def tasks(code, note, p):
         lines += [f"Always true: {x['text']} → check: {x['check']}" for x in p.get("promises", []) if x["step"] == r["name"]]
         lines += [f"Find out now that it works: {x['risk']} → check: {x['test']}" for x in risks if x.get("when") == "after"]
         if at == len(p["steps"]):
+            ending = [f"{x['name']} ({ends(x['kept'])})" for x in p.get("records", []) if not re.search(r"\b(for ?ever|always|never deleted|no end)\b", x["kept"], re.I)]
+            lines += [f"Nothing is kept too long: {', '.join(ending)} → check: a test entry past its time is gone everywhere, also from lists and copies"] * bool(ending)
             lines += ["The approach was kept → check: for each 'Must be built so that' above, name the file and line that does it"] * bool(choice.get("checks"))
         for x in lines:
             n += 1
@@ -340,6 +396,11 @@ def main():
     if not code:
         sys.exit("STOP: this project has no code yet. Run project.py new first.")
     note, was = known[code], s.blueprint(code)
+    allow = []
+    while args[:1] == ["save"] and "--allow" in args[:-1]:
+        at = args.index("--allow")
+        allow.append(args[at + 1])
+        del args[at:at + 2]
     if len(args) == 2 and args[0] == "save":
         try:
             p = json.loads(pathlib.Path(args[1]).read_text(encoding="utf-8-sig"))
@@ -348,10 +409,10 @@ def main():
         if isinstance(p, dict):  # a saved plan that was edited holds these already
             p = {k: v for k, v in p.items() if k not in ("date", "gone")}
         wrong = form(p) or gaps(p, s.decisions(code))
-        wrong += [f"the file shows {x}" for x in s.private(json.dumps(p, ensure_ascii=False), s.people(root, note["name"]))]
+        wrong += [f"the file shows {x}" for x in s.private(json.dumps(p, ensure_ascii=False), s.people(root, note["name"]), allow)]
         if wrong:
             sys.exit("NOT SAVED:\n" + "\n".join(f"- {w}" for w in wrong[:25]) + (f"\n- and {len(wrong) - 25} more" if len(wrong) > 25 else ""))
-        was = p | {"date": f"{datetime.date.today():%Y-%m-%d}"} | ({"gone": old} if was and (old := gone(was, p)) else {})
+        was = p | {"date": f"{datetime.date.today():%Y-%m-%d}"} | ({"gone": gone(was, p)} if was else {})
         s.write(s.NOTES / f"{code} blueprint.json", json.dumps(was, ensure_ascii=False, indent=1) + "\n")
     elif args and not (len(args) == 2 and args[0] == "tasks"):
         sys.exit("Use: blueprint.py | save FILE.json | tasks FILE.md")
@@ -364,12 +425,11 @@ def main():
         if to.exists():
             sys.exit(f"NOT WRITTEN: {to} is there already, maybe with finished tasks. Choose another name, or ask.")
         drawn = pictures(code, note, was)
-        wrong = gaps(was, s.decisions(code)) + behind(code, note, was, drawn)
+        wrong = gaps(was, s.decisions(code)) + behind(code, note, was, drawn) + sides(code, note, was, drawn) + leftover(code, was, drawn)
         lost = {f["does"] for f in was["features"] if f["when"] == "first"} & set(undrawn(drawn, was)) if drawn else ()
         wrong += [f"no diagram shows '{x}', which is in the first version" for x in sorted(lost)]
         if wrong:
             sys.exit("NOT WRITTEN: the plan and its pictures don't say the same yet.\n" + "\n".join(f"- {w}" for w in wrong[:25]))
-        leftover(code, was, drawn)
         text, n = tasks(code, note, was)
         s.write(to, text)
         sys.exit(print(f"Written: {to}, {n} tasks in {len(was['steps'])} steps"))

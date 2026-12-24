@@ -19,8 +19,8 @@ At most 7 numbered questions in one message, each with your suggested answer, so
 1. Who uses it, and what do they do today instead?
 2. What are the 1 to 3 things it must do on the first day?
 3. What is **not** in the first version? Suggest at least two things people will expect.
-4. What must never happen? Money, double bookings, someone else's private data.
-5. How many people, how often, and on what: phone, computer, bad network? Who must take part but can't use it, for example without a smartphone?
+4. What must never happen? Money, double bookings, someone else's private data. Does it hold data about people? Then also: how long is it kept?
+5. How many people, how often, and on what: phone, computer, bad network? Who must take part but can't use it, for example without a smartphone? Must two people agree? Then also: what if they don't?
 6. What is fixed: deadline, money, who builds it, tools and accounts they have?
 7. How will they know in three months that it worked?
 
@@ -39,17 +39,18 @@ Second round only when an answer opens something that changes the plan, 3 questi
 As JSON in `TEMP`, for a change starting from the saved one; the top of `blueprint.py` shows its form. Save with `blueprint.py save FILE`. When it refuses, the plan has a hole: fix the plan, not the wording. Leave `decision` out until the Architecture diagram has its number and its decision is saved.
 
 - **Answers** hold the user's own words, also from their first message. The script numbers them, and each solid card names one.
+- **Size** is how many, how often and when it is busy.
 - **Fixed** is what they can't change: the date, the money, who builds it.
 - **Features** say who does what, starting with a verb. The first version is the smallest one somebody would really use, 8 at most. Someone who can't do it alone goes in `helps`. What happens outside the software, such as paying cash, gets `by_hand`.
 - **Checks** can fail. "Works well" can't. "Two people press Book for the same time, and one is told it's taken" can.
 - **Steps** each end in something a person can use or see. The first goes through every layer, however thin. No step called "backend" or "database". A trial with a few real people may be a step of its own, without features and with a check. A feature's check must be possible in its own step.
 - **Promises** come from question 4, and each names the step that must prove it and the features it is about (`for`).
-- **Screens and records** say what they show, hold and who may see them. The builder reads only the task list.
+- **Screens and records** say what they show, hold and who may see them, and what a screen says when it is empty or fails. The builder reads only the task list.
 - **Risks** are what would make the project pointless or impossible, not "delays". Each has the cheapest test, in the earliest step it threatens, before that step is built. When the test needs what the step builds, such as ten real loans, set its `when` to `after`.
 
 ## 4. Draw the sides it needs
 
-Scope and Roadmap always, the others only when their line is true. Six at most. For a small tool, put everything in one diagram. Give each its own number, one after the other.
+Scope and Roadmap always, with that word in their purpose, the others only when their line is true. Six at most. For a small tool, put everything in one diagram. Give each its own number, one after the other.
 
 | Diagram | Draw it when | What it shows |
 |---|---|---|
@@ -66,11 +67,13 @@ Scope and Roadmap always, the others only when their line is true. Six at most. 
 - `- Reminder the day before => planned: missed visits are the clinic's main cost`, dashed
 - `- About 40 visits a day => assumed: two doctors, 20 each`, dashed
 
+A risk in red may be solid before they agree: it is an argument, not a part. This goes before what design.md says.
+
 The whole card must be theirs. When you add a detail of your own, draw it dashed or leave the detail out. Tables have no dashed lines, so end a row that is your suggestion with "(suggestion)".
 
-Use the plan's exact names on the cards, and put a feature's id in the card's tag (`k="F1"`). When a card has more behind it in another diagram, end its text with that number, such as "See ABC-03". Colours keep their meaning from style.md.
+Use the plan's exact names on the cards, and put a feature's id in the card's tag (`k="F1"`). When a card has more behind it in another diagram, end its text with that number, such as "See ABC-03". Colours keep their meaning from style.md, and the key is `d.key(y, "Dashed: suggested, not agreed yet")`.
 
-When all are saved, run `blueprint.py` again. It names what no diagram shows, what a diagram still shows although the plan changed, and which were saved before the last change. Fix all three. It also names old words that still stand anywhere, such as in a table: change them, or leave the ones that are still right.
+When all are saved, run `blueprint.py` again. It names what no diagram shows, what a diagram still shows although the plan changed, and which were saved before the last change. Fix all three. It also names each word from a dropped or changed name that still stands anywhere, also in the plan itself. Read every place. Only when all of them are right, add the word to `still_right`.
 
 ## 5. Agree, then hand over
 
@@ -78,10 +81,14 @@ In the report, lead with the first version in one sentence and what you left out
 
 Ask about every choice of yours that they would notice or pay for: what is stored and for how long, outside services by name, costs. "Yes to all" covers only what you showed them.
 
-**Changes first.** A new name, a dropped feature or a new choice goes into the plan and the decision, then into every diagram. `project.py rename` when the project's name changes too.
+**Changes first.** A new name, a dropped feature or a new choice goes into the plan and the decision, then into every diagram. Somebody dropped? Ask who does their work now. Something added? Ask if it works where they use it, such as without signal. `project.py rename` when the project's name changes too.
 
-After they agree: add their words to `answers`, save the decision as `chosen` and then the plan as `agreed`. Turn the cards they agreed to solid (`from you: 24 Dec, agreed`), keep assumptions dashed, and save all of them again under the same numbers. Then offer the task list. On a yes, write it into the project with `blueprint.py tasks docs/plans/YYYY-MM-DD-first-version.md`. It refuses while a diagram is older than the plan. Every task has its check, so any agent or developer can go on from that file alone. Read it once as that person: could you start on the first thing to build? Send the page in `_Share` with it. Building is a separate request.
+A yes to some points is not a yes to the plan: put those in `answers`, keep it `open`, and ask about the rest.
+
+After they agree to the whole: add their words to `answers` and that number as `agreed_in`, save the decision as `chosen` and then the plan as `agreed`. Turn the cards they agreed to solid (`from you: 24 Dec, agreed`), keep assumptions dashed, and save all of them again under the same numbers. Then offer the task list. On a yes, write it into the project with `blueprint.py tasks docs/plans/YYYY-MM-DD-first-version.md`. It refuses while a diagram is older than the plan. Every task has its check, so any agent or developer can go on from that file alone. Read it once as that person: could you start on the first thing to build? Send the page in `_Share` with it. Building is a separate request.
 
 **Once there is code,** the lookup marks these diagrams LOOK AGAIN. Compare as described for `refresh`, and tell the user which features were built differently.
+
+**The script finds holes, not nonsense.** It can't tell if a check proves the feature, if an answer means what a card says, or if a feature breaks a promise. Read the plan once for just that.
 
 **Easy to get wrong:** a first version with everything in it, a user who is "everyone", screens nobody needs to reach the goal, a risk without a test, and a technical choice drawn as if the user had made it.

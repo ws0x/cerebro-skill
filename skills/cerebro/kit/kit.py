@@ -119,7 +119,7 @@ class D:
             ty,h=tops[k["l"]];H=s.ch(k["card"],cw)[3];R.append(s.card(x+lw+10+k["c"]*cw0+14,ty+(h-H)/2+3,cw,k["card"],tag=14))
         for n,k in enumerate(steps):
             for t in k.get("to",[]):
-                j,lab,dx=(t,None,0) if isinstance(t,int) else (tuple(t)+(0,))[:3];a,b=R[n],R[j];col=k["card"].get("c","blue");da=dash and bool(k["card"].get("gap") or steps[j]["card"].get("gap"))
+                j,lab,dx,own=(t,None,0,False) if isinstance(t,int) else tuple(t)+(None,0,False)[len(t)-1:];a,b=R[n],R[j];col=k["card"].get("c","blue");da=own or dash and bool(k["card"].get("gap") or steps[j]["card"].get("gap"))
                 ay=a["y"]+a["h"]/2;by=b["y"]+b["h"]/2;bx=b["x"]+b["w"]/2+dx;ax=a["x"]+a["w"]/2
                 if k["l"]==steps[j]["l"]:
                     s.arrow([(a["x"]+a["w"]+4,ay),(b["x"]-4,ay)],col,a["id"],b["id"],da)
