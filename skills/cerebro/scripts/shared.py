@@ -98,6 +98,12 @@ def decisions(code):
     return json.loads(path.read_text(encoding="utf-8")) if path.is_file() else {}
 
 
+def blueprint(code):
+    """The plan of a project before it is built, if there is one."""
+    path = NOTES / f"{code} blueprint.json"
+    return json.loads(path.read_text(encoding="utf-8")) if path.is_file() else {}
+
+
 def save_note(code, note):
     write(NOTES / f"{code}.json", json.dumps(note, ensure_ascii=False, indent=1) + "\n")
 
@@ -164,6 +170,7 @@ def cited(text, root):
     return files, folders, wrong
 
 
+PLANS = ("design", "blueprint")  # the modes that draw what is not built yet
 DATE = re.compile(r"\b\d{4}-\d\d-\d\d\b|\b\d{1,2} (?:Jan|Feb|Mar|Apr|May|Jun|Jul|Aug|Sep|Oct|Nov|Dec)[a-z]*\b(?: \d{4})?")
 OPEN = re.compile(r"(planned|assumed|not confirmed)\s*:\s*", re.I)  # not a fact yet, so it is drawn dashed
 
@@ -268,7 +275,7 @@ def built(root, diagram):
     return "LOOK AGAIN: a plan, and code was added since: " + ", ".join(new[:4]) + (" ..." if len(new) > 4 else "") if new else "a plan, and no code was added since"
 
 
-def sources(root, proof_text):
+def sources(root, proof_text, mode=""):
     """What a diagram rests on, kept so a later run can see what moved."""
     files, folders = set(), set()
     for proof in read_proof(proof_text).values():
@@ -277,7 +284,7 @@ def sources(root, proof_text):
         folders.update(d)
     beside = sorted({str(pathlib.PurePosixPath(f).parent) for f in files} - {"."})
     plan = {}
-    if not files and not folders and is_plan(proof_text):
+    if not files and not folders and (mode == "blueprint" or is_plan(proof_text)):
         plan = {"plan": {n: meaning(n, (root / n).read_bytes()) for n in since(root, git("rev-parse", "--verify", "--quiet", "HEAD", cwd=root))}}
     return plan | {"sources": sorted(files), "marks": {f: meaning(f, (root / f).read_bytes()) for f in sorted(files)}, "folders": sorted(folders), "beside": beside, "seen": listing(root, sorted(folders), beside)}
 
@@ -287,7 +294,7 @@ def outdated(root, diagram, proof_text=""):
     if diagram.get("mode") == "change":
         return "a snapshot of one change"
     files, marks, commit = diagram.get("sources") or [], diagram.get("marks"), diagram.get("commit")
-    if not files and not diagram.get("folders") and is_plan(proof_text) and not any(cited(p, root)[0] or cited(p, root)[1] for p in read_proof(proof_text).values()):
+    if not files and not diagram.get("folders") and (diagram.get("mode") == "blueprint" or is_plan(proof_text)) and not any(cited(p, root)[0] or cited(p, root)[1] for p in read_proof(proof_text).values()):
         return built(root, diagram)
     if marks is None:  # drawn by an older Cerebro: ask Git what the files looked like
         if not commit or not git("rev-parse", "--verify", "--quiet", commit + "^{commit}", cwd=root):

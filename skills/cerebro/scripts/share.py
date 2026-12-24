@@ -22,6 +22,7 @@ ASKS = {
     "operations": "How does it go live, stay up and recover?", "business": "How does the work move between people?",
     "change": "What does this change touch?", "audit": "Which design choices will hurt later?", "security": "Who can get in, and what stops them?",
     "performance": "Where does the time go?", "design": "How should we build this, and why?",
+    "blueprint": "What are we going to build, for whom, and in which order?",
 }
 PAGE = """<!doctype html>
 <html lang="en"><head><meta charset="utf-8"><meta name="viewport" content="width=device-width, initial-scale=1">

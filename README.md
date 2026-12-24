@@ -95,10 +95,11 @@ Then copy the folder `cerebro-skill/skills/cerebro` into `.claude/skills` in you
 | `/cerebro list` | Your diagrams, and which may be out of date |
 | `/cerebro refresh` | Only the diagrams your code has outgrown |
 | *How does login work here?* | Plain words are fine. This one becomes `lifecycle` |
+| *I have an idea for a booking app* | A blueprint before any code: what comes first, what is left out, and what could sink it |
 | *How should we divide this code?* | Today, a better structure, and safe steps between |
 | *Put this diagram on pull request 41* | A comment with the picture and its proof. You see it first and say yes |
 
-## The 11 modes
+## The 12 modes
 
 ### Understand
 
@@ -125,6 +126,7 @@ Then copy the folder `cerebro-skill/skills/cerebro` into `.claude/skills` in you
 | Mode | Question | What it looks at | What it draws |
 |---|---|---|---|
 | `design` | How should we build this, and why? | Rough numbers, promises, open findings | Options side by side, one suggestion, and what would change it |
+| `blueprint` | What are we going to build, for whom, in which order? | Your idea, and your answers to at most 7 questions | Up to six sides of a project before it has code: scope, journeys, screens, data, architecture, roadmap. Then a task list, if you want one |
 
 A small question gets a short answer, not a diagram.
 

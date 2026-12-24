@@ -2,7 +2,7 @@
 
 **Answers:** how should we build or change this, and why that way?
 
-The only mode that draws what doesn't exist yet. Everything planned is dashed (`gap=True`), everything that exists is solid.
+One question about how to build. A whole project before it has code is [blueprint](blueprint.md). Everything planned is dashed (`gap=True`), everything that exists is solid.
 
 ## Is it a real question?
 
