@@ -159,10 +159,13 @@ def no_command(elements, root):
 
 GREEN = kit.C["green"][0]
 # where a test begins, and what switches it off (read with the words in quotes taken out)
-BEGIN = re.compile(r"""^\s*(?:(?:x|f)?(?:it|test|describe|context|scenario)\b(?!\.(?:setTimeout|slow|info|step|use|extend|before|after|expect|configure))[\w.]*\s*(?:\(|['"`])|(?:async\s+)?def\s+test|func\s+(?:\([^)]*\)\s*)?Test|func\s+test|(?:public\s+)?function\s+(?:test|it_)|@(?:Parameterized|Repeated)?Test\b|\[(?:Fact|Theory|Test|TestMethod|TestCase)|\#\[(?:[\w\\]+(?:::|\\))?[Tt]est\b|testWidgets?\(|TEST(?:_F|_P)?\(|class\s+\w*Test)""")
-OFF = re.compile(r"""^\s*(?:(?:x(?:it|test|describe|context)|(?:it|test|describe|context|suite)(?:\.\w+)*\.(?:skip|todo|fixme|failing))\b|(?:(?:return|throw|try|await)\s+)*(?:(?:t|b|this|self|pytest|\$this|self::|XCT)?(?:\.|->)?(?:skip|pending|Skip|Skipf|SkipNow|skipTest|markTestSkipped|markTestIncomplete)|GTEST_SKIP)\s*(?:\(|""|$)|@(?:pytest\.)?mark\.(?:skip|xfail)\b|@(?:unittest\.)?(?:skip\b|expectedFailure)|@(?:Disabled|Ignore)\b|\#\[ignore)|\[Ignore|\bSkip\s*=\s*""|\b(?:skip|pending):\s*(?:true|"")""")
+BEGIN = re.compile(r"""^\s*(?:(?:x|f)?(?:it|test|describe|context|scenario)\b(?!\.(?:setTimeout|slow|info|step|use|extend|before|after|expect|configure)|\.(?:skip|fixme|fail)\(\s*[^\s'"`])[\w.]*\s*(?:\(|['"`])|(?:async\s+)?def\s+test|func\s+(?:\([^)]*\)\s*)?Test|func\s+test|(?:public\s+)?function\s+(?:test|it_)|@(?:Parameterized|Repeated)?Test\b|\[(?:Fact|Theory|Test|TestMethod|TestCase)|\#\[(?:[\w\\]+(?:::|\\))?[Tt]est\b|testWidgets?\(|TEST(?:_F|_P)?\(|class\s+\w*Test)""")
+OFF = re.compile(r"""^\s*(?:(?:x(?:it|test|describe|context)|(?:it|test|describe|context|suite)(?:\.\w+)*\.(?:skip|todo|fixme|failing)(?:\.\w+)*\s*(?=\(\s*(?:""|\)|\[|$)|""|`))|(?:(?:return|throw|try|await)\s+)*(?:(?:t|b|this|self|pytest|\$this|self::|XCT)?(?:\.|->)?(?:skip|pending|Skip|Skipf|SkipNow|skipTest|markTestSkipped|markTestIncomplete)|GTEST_SKIP)\s*(?:\(|""|$)|@(?:pytest\.)?mark\.(?:skip|xfail)\b|@(?:unittest\.)?(?:skip\b|expectedFailure)|@(?:Disabled|Ignore)\b|\#\[ignore)|\[Ignore|\bSkip\s*=\s*""|\b(?:skip|pending):\s*(?:true|"")""")
 STRING = re.compile(r"""\"(?:[^"\\\n]|\\.)*"|'(?:[^'\\\n]|\\.)*'|`(?:[^`\\\n]|\\.)*`""")
 deep = lambda r: len(r) - len(r.lstrip())  # noqa: E731
+
+
+LONG = re.compile(r"""(\"{3}|'{3}|`)(.*?)(\1|$)|"(?:[^"\\]|\\.)*"|'(?:[^'\\]|\\.)*'""")
 
 
 def blank(rows):
@@ -170,13 +173,14 @@ def blank(rows):
     out, open_ = [], ""
     for r in rows:
         if open_:
-            head, mark, tail = r.partition(open_)
-            out.append(" " * 200 + "." if not mark else " " * 200 + tail)  # deeper than any test
-            open_ = "" if mark else open_
-            continue
-        out.append(r)
-        plain = STRING.sub('""', re.sub(r"(\"{3}|'{3}).*?\1", '""', r))
-        open_ = next((q for q in ('"' * 3, "'" * 3, "`") if plain.count(q) % 2), "") if not leads.comment(r) else ""
+            _, mark, r = r.partition(open_)
+            if not mark:
+                out.append(" " * 200 + ".")  # deeper than any test
+                continue
+            out.append(" " * 200 + r)
+        else:
+            out.append(r)
+        open_ = "" if leads.comment(r) else next((m.group(1) for m in LONG.finditer(r) if m.group(1) and not m.group(3)), "")
     return out
 
 
@@ -316,6 +320,10 @@ def main():
     except (OSError, ValueError) as e:
         sys.exit(f"NOT SAVED: can't read the proof file {a.proof}: {e}")
 
+    if recorded and flat(recorded["name"]) != flat(a.purpose):
+        print(f"LOOK: {label} was called '{recorded['name']}' until now. Not meant? project.py back {a.number}")
+    if recorded and not old_files:
+        print(f"LOOK: the drawing of {label} is gone, so nobody can see if the user had changed it by hand. project.py back {a.number} may bring it back.")
     hold = tempfile.TemporaryDirectory(ignore_cleanup_errors=True)
     drawing = draw.make(a.script.resolve(), pathlib.Path(hold.name))
     elements = json.loads(drawing.read_text(encoding="utf-8"))["elements"]
@@ -405,7 +413,7 @@ def main():
     s.write(baseline.with_name(f"{label}.lines.json"), json.dumps(s.quotes(root, proof_text), ensure_ascii=False))
     commit = s.git("rev-parse", "HEAD", cwd=root)
     rests = s.sources(root, proof_text, a.mode)
-    note["diagrams"][a.number] = {"name": a.purpose, "mode": a.mode, "date": f"{now:%Y-%m-%d}", "commit": commit} | rests
+    note["diagrams"][a.number] = {"name": a.purpose, "mode": a.mode, "date": f"{now:%Y-%m-%d}", "commit": commit, "saves": (recorded or {}).get("saves", 0) + 1} | rests
     if a.allow:
         note["diagrams"][a.number]["allow"] = a.allow
     note["repo"] = note.get("repo") or repo

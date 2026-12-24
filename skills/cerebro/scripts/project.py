@@ -62,8 +62,7 @@ def freshness(root):
 
 s.need_folder()
 root, repo = s.here()
-if sys.argv[1:]:
-    s.my_turn()
+finish = s.my_turn() if sys.argv[1:] else lambda: None
 known = s.notes()
 code = s.find(known, root, repo)
 taken = sorted({m.group(1) for f in s.DIAGRAMS.glob("*.excalidraw") if (m := s.FILE.match(f.name))} | set(known) | s.DAMAGED)
@@ -119,6 +118,7 @@ elif sys.argv[1:2] == ["back"]:
         kept = s.NOTES / f"{code} proof" / f"{code}-{number}{x}"
         s.write(kept, held["kept"][x]) if x in held["kept"] else kept.unlink(missing_ok=True)
     s.save_note(code, note)
+    finish()  # pictures take long
     print("Back again:", target.name)
     share.update(code, note, [target])
 elif sys.argv[1:2] == ["rename"]:
@@ -140,6 +140,7 @@ elif sys.argv[1:2] == ["rename"]:
         print(f"Renamed: {f.name}  ->  {to.name}")
     was, note["name"] = note["name"], sys.argv[2]
     s.save_note(code, note)
+    finish()
     if any((s.DIAGRAMS / "_Share").glob(f"{code}*")):
         share.update(code, note)
     if old := [f"{code}-{n}" for f in s.files(code) if (n := s.FILE.match(f.name).group(2)) in note["diagrams"] and s.flat(f": {was}, ") in s.flat(" ".join(e["text"] for e in s.json.loads(f.read_text(encoding="utf-8"))["elements"] if e["type"] == "text" and not e.get("isDeleted")))]:
@@ -176,6 +177,7 @@ elif sys.argv[1:2] == ["right"]:
 elif len(sys.argv) > 1:
     sys.exit(__doc__)
 
+finish()
 lost = [c for c, n in known.items() if not code and s.same_folder(n["folder"], root)]
 print("Folder:  ", root)
 print("Copy:    ", freshness(root))
