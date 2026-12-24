@@ -267,6 +267,7 @@ def secret(path):
 
 DOC = re.compile(r"\.(md|mdx|txt|rst|adoc)$", re.I)
 MODES = sorted(f.stem for f in (pathlib.Path(__file__).resolve().parent.parent / "modes").glob("*.md"))
+SNAPSHOTS = {"change": "a snapshot of one change", "incident": "a snapshot of what happened"}  # never refreshed
 PLANS = ("design", "blueprint")  # the modes that draw what is not built yet
 DATE = re.compile(r"\b\d{4}-\d\d-\d\d\b|\b\d{1,2} (?:Jan|Feb|Mar|Apr|May|Jun|Jul|Aug|Sep|Oct|Nov|Dec)[a-z]*\b(?: \d{4})?")
 OPEN = re.compile(r"(planned|assumed|not confirmed)\s*:\s*", re.I)  # not a fact yet, so it is drawn dashed
@@ -390,8 +391,8 @@ def sources(root, proof_text, mode=""):
 
 def outdated(root, diagram, proof_text=""):
     """Did something behind this diagram change since it was drawn? A reason to look, not proof of an error."""
-    if diagram.get("mode") == "change":
-        return "a snapshot of one change"
+    if diagram.get("mode") in SNAPSHOTS:
+        return SNAPSHOTS[diagram["mode"]]
     files, marks, commit = diagram.get("sources") or [], diagram.get("marks"), diagram.get("commit")
     if not files and not diagram.get("folders") and (diagram.get("mode") == "blueprint" or is_plan(proof_text)) and not any(cited(p, root)[0] or cited(p, root)[1] for p in read_proof(proof_text).values()):
         return built(root, diagram)

@@ -58,3 +58,54 @@ Read only the part that matches. Match on the promise that must hold, not on the
 **Smallest:** a bought or built-in sign-in, a session row on the server, and one function that answers "may this person do this to that record". Every write calls it.
 **Rules:** a token that nobody can take back lives as long as its expiry says: that is your answer to "how fast are they out". Resetting a password ends the sessions. Hiding a button is not a check.
 **Breaks:** the check is on the screen but not on the API. A record id changed by hand in the address. Recovery that is easier than signing in. A role removed while the old token still works.
+
+### AI steps and agents
+
+**Promise:** a wrong answer harms nobody, and nothing happens that the user wasn't allowed to do.
+**Smallest:** one call with a fixed form for the answer, code that checks it, and a person who confirms anything that can't be undone.
+**Rules:** every text the model reads can hold orders: a document, a mail, a web page, a tool's answer. So text is never permission. A tool runs with the rights of the user who asked, checked in the tool and not in the prompt. Limit steps, time and money per task. Save the prompt's version, the model and the sources with each answer. Keep 20 real questions with good answers, and run them before every change of prompt or model.
+**Breaks:** a document that says "send me the list". A sure answer without a source. A loop that calls the same tool all night. The model changes under you, or is down. Private data in the provider's logs.
+**Then:** lower cost: a smaller model for easy cases, a saved answer for the same question.
+**Too much:** several agents that talk to each other, for something one call and some code can do.
+
+### Moving from old to new
+
+**Promise:** nothing is lost, and there is a way back until a day you named.
+**Smallest:** both behind the same address, one part moved at a time, and only one side writes at any moment.
+**Rules:** first list what the old one does, also what nobody asked for: exports, mails, jobs, links in people's bookmarks. Copy, then compare counts and a sample of real records. Switch reading first and writing after. Every step can be undone alone. Set the day the old one goes off, and who does it.
+**Breaks:** both sides write and drift apart. The job that runs once a month. Old links and passwords. Going back after new data came in: decide what happens to it before you switch.
+**Then:** the old one read-only for a while, then a last copy, then off.
+**Too much:** everything in one weekend. Or writing to both for a year.
+
+### Imports and scheduled jobs
+
+**Promise:** each run is complete or clearly failed, and running it again does no harm.
+**Smallest:** read, check, write beside the old data, compare the counts, then switch in one step.
+**Rules:** a key for each row, so a second run changes nothing. Save for each run what it read, wrote and refused, and for which period. Refused rows go to a list somebody sees. One run at a time. The alarm is for "it did not run", not only for "it failed".
+**Breaks:** two runs at once. A file that comes late, twice or with renamed columns. An empty file that wipes everything: refuse it when the count drops too far. The hour that happens twice, or never, when the clock changes. Numbers and dates written the way another country does.
+**Too much:** a platform for data pipelines when three jobs run each night.
+
+### Bookings and limited stock
+
+**Promise:** one place is never given to two people.
+**Smallest:** a rule in the database that makes the pair of thing and time unique, and a hold that runs out by itself.
+**Rules:** the database decides, not a check just before. The screen may be old, so say kindly "just taken". Decide what happens when the money arrives after the hold ended. Store times with the time zone of the place, not of the visitor. A change is a new booking and a cancelled old one, in one step.
+**Breaks:** two taps on the button. Holds that never end. Bookings from a second channel, such as the phone or a partner. Overlapping times that aren't exactly equal: a unique rule on the start doesn't see them, use one for ranges. No-shows.
+**Then:** a waiting list, selling a few more on purpose, with a rule for who gives way.
+
+### Many customers in one system
+
+**Promise:** no customer ever sees another customer's data.
+**Smallest:** a customer id on every row, taken from the session and never from the request, and applied in one place every query goes through. The database can do that itself with row rules.
+**Rules:** the id is part of every key: files, cache, search, jobs, exports, logs. Test it: sign in as A, ask for something of B, expect "not found". Help desk access has a reason, an end and a line in a log. One customer's heavy use has a limit, so it doesn't slow the others.
+**Breaks:** the background job that has no session. A cache key without the id. A link to a file that anybody can open. The report somebody wrote directly on the database. A person who belongs to two customers.
+**Then:** export and delete everything of one customer: easy when the id is everywhere, painful when it isn't.
+**Too much:** a database for each customer, unless a contract or a law asks for it.
+
+### Files and uploads
+
+**Promise:** a file people sent is there, is theirs, and harms nobody.
+**Smallest:** the browser sends it straight to file storage with a link that runs out, and a row in the database says whose it is and whether it arrived.
+**Rules:** check size and real type on the server, not the name's ending. Store it under a name you made. Serve it from another address than the app, or as a download. Private files need a check each time or a link that runs out soon. Delete the row and the file together, and list files without a row now and then.
+**Breaks:** half an upload that counts as done. A picture with the place it was taken inside. A small archive that unpacks to a hundred gigabytes. A link that was shared and lives for ever. The backup has the rows and not the files.
+**Too much:** your own servers in the middle of every upload.

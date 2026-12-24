@@ -43,6 +43,8 @@ It prints the project's code, its diagrams and which may be out of date, and the
 | **Judge** | [audit](modes/audit.md) | Which design choices will hurt later? |
 | | [security](modes/security.md) | Who can get in, and what stops them? |
 | | [performance](modes/performance.md) | Where does the time go? |
+| | [tests](modes/tests.md) | Which promises do the tests protect? |
+| | [incident](modes/incident.md) | What went wrong, and why did nothing stop it? |
 | **Decide** | [design](modes/design.md) | How should we build or change this, and why? |
 | | [blueprint](modes/blueprint.md) | What are we going to build, for whom, in which order? |
 

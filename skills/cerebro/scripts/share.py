@@ -22,7 +22,7 @@ ASKS = {
     "start": "Where does a new person begin?", "product": "What can people do with it today?",
     "operations": "How does it go live, stay up and recover?", "business": "How does the work move between people?",
     "change": "What does this change touch?", "impact": "What breaks if this is changed or removed?", "audit": "Which design choices will hurt later?", "security": "Who can get in, and what stops them?",
-    "performance": "Where does the time go?", "design": "How should we build this, and why?",
+    "performance": "Where does the time go?", "incident": "What went wrong, and why did nothing stop it?", "tests": "Which promises do the tests protect?", "design": "How should we build this, and why?",
     "blueprint": "What are we going to build, for whom, and in which order?",
 }
 PAGE = """<!doctype html>

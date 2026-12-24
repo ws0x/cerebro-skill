@@ -29,6 +29,9 @@ import leads  # noqa: E402
 import share  # noqa: E402
 import shared as s  # noqa: E402
 
+sys.path.insert(0, str(s.KIT))
+import kit  # noqa: E402
+
 flat = s.flat
 HOME = re.compile(r"[A-Za-z]:[\\/]+Users[\\/]|/home/\w|/Users/\w")
 
@@ -139,6 +142,43 @@ def no_command(elements, root):
     return [f"the picture says '{whole}', and no file of this project defines {name}" for whole, name in sorted(said) if name not in there and (whole.split()[1] == "run" or name not in OWN)]
 
 
+GREEN = kit.C["green"][0]
+# where a test begins, and what switches it off
+BEGIN = re.compile(r"""^\s*(?:(?:x|f)?(?:it|test|describe|context|scenario)\b[\w.]*\s*(?:\(|['"])|(?:async\s+)?def\s+test|func\s+(?:\([^)]*\)\s*)?Test|func\s+test|(?:public\s+)?function\s+(?:test|it_)|@Test\b|\[(?:Fact|Theory|Test|TestMethod)|\#\[(?:\w+::)?test\b|testWidgets?\(|TEST(?:_F|_P)?\(|class\s+\w*Test)""")
+OFF = re.compile(r"""\b(?:x(?:it|test|describe|context)|(?:it|test|describe|context|suite)(?:\.\w+)*\.(?:skip|todo|fixme|failing)|skip|pending)\s*[(\s'"]|mark\.(?:skip|xfail)\b|@(?:unittest\.)?(?:skip|expectedFailure)|\.Skip(?:f|Now)?\(|@(?:Disabled|Ignore)\b|\[Ignore|Skip\s*=\s*"|markTest(?:Skipped|Incomplete)|\#\[ignore|XCTSkip\(|GTEST_SKIP|skip:\s*(?:true|['"])""")
+CI = re.compile(r"(^|/)(\.github/workflows/.*\.ya?ml|\.gitlab-ci\.yml|azure-pipelines.*\.yml|bitbucket-pipelines\.yml|\.circleci/config\.yml|Jenkinsfile|\.travis\.yml|cloudbuild\.ya?ml|buildkite/.*\.yml|\.woodpecker.*\.yml)$")
+
+
+def not_protected(elements, proof, root):
+    """tests: green cards without a line inside a test that really runs."""
+    boxes, out = s.boxes(elements), []
+    green = [s.title(e) for e in elements if e["type"] == "text" and e["fontSize"] == 18 for g in e["groupIds"] if g in boxes and boxes[g]["strokeColor"] == GREEN and boxes[g]["strokeStyle"] == "solid"]
+    if green and not any(CI.search(n) for n in s.git("-c", "core.quotepath=false", "ls-files", "--cached", "--others", "--exclude-standard", cwd=root).splitlines()):
+        return ["green means that CI runs the test, and this project has no CI file. Draw those cards yellow, and say they run only by hand"]
+    for title in green:
+        line, good, why = proof.get(title, ""), False, "names no line of a test"
+        for path in s.cited(line, root)[0]:
+            rows = s.rows((root / path).read_bytes())
+            for a, _ in s.spans(line, path):
+                top = next((n for n in range(min(a, len(rows)), 0, -1) if BEGIN.match(rows[n - 1])), None)
+                if not top:
+                    continue
+                deep = lambda r: len(r) - len(r.lstrip())  # noqa: E731
+                around, edge = [], deep(rows[top - 1])
+                for r in reversed(rows[:top - 1]):  # the groups this test stands in, and what is written right above it
+                    if r.strip() and deep(r) < edge:
+                        around, edge = [*around, r], deep(r)
+                above = [r for r in rows[max(0, top - 4):top - 1] if re.match(r"\s*[@#\[]", r)]
+                whole = [r for r in rows if re.match(r"\s*(pytestmark\s*=|//go:build)", r)]
+                if off := next((r.strip() for r in [*rows[top - 1:a], *above, *around, *whole] if OFF.search(r)), None):
+                    why = f"names a test that is switched off: {off[:60]}"
+                else:
+                    good = True
+        if not good:
+            out.append(f"'{title}' is green, but its proof {why}. Name the line that compares, or draw the card yellow")
+    return out
+
+
 def left_out(proof, root):
     """product: ways in that no proof line names. For the reader to judge. In a file with many, a line proves the one it belongs to."""
     whole, lines, folders = set(), {}, ("\0",)
@@ -234,7 +274,7 @@ def main():
     if not cards and not any((e.get("customData") or {}).get("bar") for e in elements):
         wrong.append("no cards found. Draw them with the kit's card()")
     wrong += unproved(elements, proof, root, a.mode)
-    wrong += forgotten(proof, root) if a.mode == "impact" else no_command(elements, root) if a.mode == "start" else []
+    wrong += forgotten(proof, root) if a.mode == "impact" else no_command(elements, root) if a.mode == "start" else not_protected(elements, proof, root) if a.mode == "tests" else []
     plan = s.blueprint(a.code)
     if a.mode == "blueprint":
         if any("Dashed: missing" in e.get("text", "") for e in elements):
