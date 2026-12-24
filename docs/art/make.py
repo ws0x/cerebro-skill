@@ -69,7 +69,7 @@ def hero():
     b.append(text(tx + tw / 2, ty + 34, "from one sentence to a plan", 17, "#8b8fa3", 'text-anchor="middle"'))
     unit, at = 11.4, 0.6
     typed = [("> /cerebro blueprint: parents say yes to", "#f8f9fa", 1.6), ("  school trips without paper slips", "#f8f9fa", 1.2)]
-    said = [("? 7 questions in one message, with suggestions", "#74c0fc"), ("+ 6 drawings, and each box says where it's from", "#b197fc"), ("+ 24 tasks in 5 steps, each with a check", "#ffd43b"), ("= Ready for you, or any agent, to build", "#69db7c")]
+    said = [("? 7 questions in one message, with suggestions", "#74c0fc"), ("+ 6 drawings, and each box says where it's from", "#b197fc"), ("+ 28 tasks in 5 steps, each with a check", "#ffd43b"), ("= Ready for you, or any agent, to build", "#69db7c")]
     y, clips = ty + 92, []
     for n, (t, c, took) in enumerate(typed):
         clips.append(f'<clipPath id="c{n}"><rect class="type" style="animation-duration:{took}s;animation-delay:{at}s;animation-timing-function:steps({len(t)})" x="{tx+30}" y="{y-24}" width="{len(t)*unit+4:.0f}" height="34"/></clipPath>')

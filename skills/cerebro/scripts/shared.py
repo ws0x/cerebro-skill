@@ -111,7 +111,7 @@ def blueprint(code):
 
 def plan_mark(plan, decision=None):
     """A fingerprint of what the pictures of a plan show. Saved with each picture, so an older one is found later."""
-    shown = {k: v for k, v in plan.items() if k not in ("date", "gone", "still_right", "agreed_in", "answers", "waiting", "decision")}
+    shown = {k: v for k, v in plan.items() if k not in ("date", "gone", "still_right", "agreed_in", "answers", "waiting", "decision", "heard")}
     chosen = {k: (decision or {}).get(k) for k in ("question", "choice", "because", "closed", "checks", "would_change")}
     return hashlib.sha256(json.dumps([shown, chosen], sort_keys=True).encode()).hexdigest()[:16]
 

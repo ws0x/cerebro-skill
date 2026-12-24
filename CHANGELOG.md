@@ -1,5 +1,21 @@
 # Changelog
 
+## Not released yet
+
+A stricter `blueprint`, after testing it with plans that should have failed.
+
+- **Nothing you said gets lost.** Answers that no card names are listed, and no task list is written until each one is in the plan
+- **The story doesn't end when everything went well.** Each record says what makes it, and how a mistake is corrected or the thing called off
+- **The order must work.** A step can't use something that only a later step makes, and a promise is proved before real people rely on it
+- **Better checks.** A check that only repeats the feature, or that only the builder can see, is refused. So is a success nobody can count
+- **Three more questions before you agree:** why isn't what exists enough, who looks after it and what does it cost, and after which step do real people use it?
+- **It plays the idea back** in a few lines before it draws
+- The task list starts with how it is today and with the assumptions, tests that lost data can be brought back, and says how to use it
+- `blueprint.py tasks NEW.md OLD.md`: when the plan changes, finished tasks stay ticked, and finished work that the change touches is named
+- The school example has what it lacked: what happens when the day changes, and who looks after the tool
+
+A plan agreed with 1.1.0 needs the new answers before it becomes a task list. The script names them.
+
 ## 1.1.0 (24 December 2026)
 
 Start from an idea, before there is any code.

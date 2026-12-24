@@ -1,4 +1,4 @@
-<p align="center"><img src="docs/art/hero.svg" width="100%" alt="Cerebro. See how your software really works, and decide what to build next. An animated example: one sentence becomes 7 questions, 6 drawings and 24 tasks."></p>
+<p align="center"><img src="docs/art/hero.svg" width="100%" alt="Cerebro. See how your software really works, and decide what to build next. An animated example: one sentence becomes 7 questions, 6 drawings and 28 tasks."></p>
 
 <p align="center">
 <a href="https://github.com/ws0x/cerebro-skill/actions/workflows/test.yml"><img src="https://github.com/ws0x/cerebro-skill/actions/workflows/test.yml/badge.svg?branch=main" alt="Tests"></a>
@@ -118,7 +118,7 @@ You don't need code, a repository or a technical background. Open an empty folde
 | | What happens | What you do |
 |---|---|---|
 | **1** | It asks **at most 7 questions** in one message, each with a suggested answer | Answer, or say "yes to all" |
-| **2** | It writes **one plan**, and a script looks for holes: a feature nobody builds, a check that can't fail, a risk nobody tests | Nothing |
+| **2** | It writes **one plan**, and a script looks for holes: a check that can't fail, something used before it exists, a mistake nobody can correct, an answer of yours that went nowhere | Nothing |
 | **3** | It draws **up to six sides** of that plan. Solid is what you said, dashed is its suggestion | Look, and change your mind freely |
 | **4** | After your yes, it writes a **numbered task list**, each task with its own check | Give it to a developer, or to any AI |
 
@@ -143,7 +143,7 @@ You don't need code, a repository or a technical background. Open an empty folde
 
 <a href="docs/blueprint/screens.webp"><img src="docs/blueprint/screens.webp" alt="Seven screens and how people move between them"></a>
 
-**Data.** What is stored, who sees it, and when it is deleted
+**Data.** What is stored, who sees it, how a mistake is corrected, and when it is deleted
 
 <a href="docs/blueprint/data.webp"><img src="docs/blueprint/data.webp" alt="Four records, who may see them and how long they are kept"></a>
 
@@ -153,16 +153,16 @@ You don't need code, a repository or a technical background. Open an empty folde
 </details>
 
 <details>
-<summary><b>See three of its 24 tasks</b></summary>
+<summary><b>See three of its 28 tasks</b></summary>
 <br>
 
-> **R1.** Find out first: The school may have only Microsoft accounts, and then this way of building does not work.<br>
+> **R3.** Find out first: The school may have only Microsoft accounts, and then this way of building does not work.<br>
 > **Check:** Sign in to the school's account and open script.google.com. If that is not possible, stop and tell the teacher
 >
-> **R8.** Teacher: See who hasn't answered<br>
+> **R10.** Teacher: See who hasn't answered<br>
 > **Check:** With one yes, one no and one silent child, the silent child stands on top as "no answer" and the counts say 1, 1, 1
 >
-> **R17.** Always true: No child is on the bus list without a yes from home<br>
+> **R19.** Always true: No child is on the bus list without a yes from home<br>
 > **Check:** Print the list for a class with a yes, a no and a silent child: only the yes is on it
 
 [Read the whole task list](docs/blueprint/tasks.md)
@@ -223,7 +223,7 @@ Cerebro plans and checks. Building is your job, or your AI's. This is how they t
 |---|---|---|---|
 | **1. Plan** | `/cerebro blueprint: your idea` | Up to six drawings and one checked plan | You agree with the plan |
 | **2. Hand over** | *Write the task list* | A numbered list in your project | The first task is clear |
-| **3. Build** | *Build step 1 of the task list* | Something a person can use | Its checks pass |
+| **3. Build** | *Build step 1 of the task list* | Something a person can use | Its checks pass. Plan changed? Ask for a new list: finished tasks stay ticked |
 | **4. Compare** | `/cerebro refresh` | Planned boxes turn solid when their code exists | You know what was built differently |
 | **5. Look inside** | `/cerebro architecture lifecycle` | Drawings of the real thing, with proof | They match what you meant |
 | **6. Harden** | `/cerebro audit security` | Weak points, worst first | The "fix now" list is empty |

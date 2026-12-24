@@ -15,7 +15,9 @@ PLAN=dict(status="open",goal="Fewer phone orders",success=["half the orders come
   steps=[dict(name="Ordering",features=["F1"],result="a buyer can order"),dict(name="Baking list",features=["F2"],result="the baker knows what to bake")],
   risks=[dict(risk="Buyers keep phoning.",test="ask ten of them this week",step="Ordering")],assumed=["about 40 orders a day"],answers={"Who uses it?":"My customers, and me","What first?":"Order bread and see the orders"},fixed=["open before Easter"])
 for r in PLAN["screens"]: r["shows"]="the bread, and one button"
-PLAN["records"][0].update(holds="name and bread",seen_by="the shop")
+PLAN["records"][0].update(holds="name and bread",seen_by="the shop",made_by="F1",changed_by="the buyer phones, and the baker crosses it out")
+for r in PLAN["screens"]: r["says"]="No orders yet"
+PLAN.update(instead=[dict(name="The phone",why_not="it rings all morning")],care="the baker's sister, 5 euro a month",live_from="Baking list")
 def but(change):
     p=copy.deepcopy(PLAN);change(p);return save(p)
 c,o=save(PLAN);ok("a good plan",c==0 and "Step 1: Ordering" in o and "Later: F3 Buyer: Pay online, because" in o and "Diagrams: none yet" in o and "LOOK" not in o,o)
@@ -60,14 +62,31 @@ for name,change,says in [
   ("running out of time",lambda p:p["risks"][0].update(risk="We may run out of time"),"true for every project"),
   ("the same person does it twice",lambda p:p["features"][1].update(who=p["features"][0]["who"],does=p["features"][0]["does"]),"is there twice"),
   ("agreed without a word from the user",lambda p:(p.update(status="agreed"),p.pop("answers")),"without the user's word"),
+  ("a check that repeats the feature",lambda p:p["features"][0].update(check="The buyer can order bread"),"only says it again"),
+  ("a promise that repeats itself",lambda p:p["promises"][0].update(check="An order is never lost"),"only says it again"),
+  ("a check only the builder sees",lambda p:p["features"][0].update(check="the data is stored in the database"),"only the builder can see"),
+  ("a success nobody can count",lambda p:p["success"].append("People like it"),"nobody can count 'People like it'"),
+  ("used before it is made",lambda p:p["records"][0].update(made_by="F2"),"F1 needs 'Order' in 'Ordering', but F2 makes it only in 'Baking list'"),
+  ("made by something later",lambda p:p["records"][0].update(made_by="F3"),"made_by F3, which is not a feature of the first version"),
+  ("corrected by nothing",lambda p:p["records"][0].update(changed_by="F9"),"changed_by F9, which is not"),
+  ("corrected somehow",lambda p:p["records"][0].update(changed_by="yes"),"needs a feature or a sentence in 'changed_by'"),
+  ("used by people before the promise holds",lambda p:(p.update(live_from="Ordering"),p["promises"][0].update(step="Baking list")),"real people use it after 'Ordering', but"),
+  ("live after no step",lambda p:p.update(live_from="Soon"),"'Soon' is not a step"),
+  ("agreed without a way to correct it",lambda p:(p["records"][0].pop("changed_by"),p.update(status="agreed",agreed_in=2)),"can't be agreed yet: how is a mistake corrected"),
+  ("agreed without asking what exists",lambda p:(p.pop("instead"),p.update(status="agreed",agreed_in=2)),"can't be agreed yet: what exists already"),
+  ("answers that are not numbers",lambda p:p.update(heard=["2"]),"'heard' must be"),
+  ("care that is not text",lambda p:p.update(care=["me"]),"'care' must be text"),
   ("a person without a wish",lambda p:p["people"][0].pop("wants"),"people 1: 'wants' is empty")]:
     c,o=but(change);ok(name,c!=0 and "NOT SAVED" in o and says in o and "Traceback" not in o,o)
 for name,p in [("a list",[1]),("not JSON","{"),("empty",{}),("numbers",dict(PLAN,goal=3,people=[3],success=[3]))]:
     c,o=save(p);ok("refused calmly: "+name,c!=0 and "NOT SAVED" in o and "Traceback" not in o,o)
 c,o=but(lambda p:(p["promises"][0].pop("for"),p["features"].extend(dict(id=f"F{i}",who="Buyer",does=f"Pay {i} in cash",when="first",check="the money is in the drawer",by_hand=True) for i in range(10,18)),p["steps"][1]["features"].extend(f"F{i}" for i in range(10,18))));ok("hand work doesn't count as building, and a loose promise is named",c==0 and "don't name their features in 'for'" in o and "An order is never lost" in o,o)
-c,o=but(lambda p:(p["features"][0].update(check="二人が同時に注文すると一人は断られる"),p["steps"][0].update(result="店主は注文を見る"),p["features"][1].update(does=p["features"][0]["does"],check="Bell rings"),p["steps"][1].update(name="Set up the server"),p["risks"][0].update(risk="It takes too long.")));ok("odd but fair wording",c==0,o)
+c,o=but(lambda p:(p["features"][0].update(check="二人が同時に注文すると一人は断られる"),p["steps"][0].update(result="店主は注文を見る"),p["features"][1].update(does=p["features"][0]["does"],check="Bell rings"),p["steps"][1].update(name="Set up the server"),p.update(live_from="Set up the server"),p["risks"][0].update(risk="It takes too long.")));ok("odd but fair wording",c==0,o)
 c,o=but(lambda p:p.update(fixed=["mails come from info@bakery.example"]));ok("an address is refused",c!=0 and "email" in o,o)
 pj=T/"mail.json";q=json.loads(json.dumps(PLAN));q["fixed"]=["mails come from info@bakery.example"];pj.write_text(json.dumps(q),"utf-8");c,o=run("blueprint.py","save",pj,"--allow","info@bakery.example");ok("an address they agreed to",c==0,o)
+c,o=but(lambda p:[p.pop(k) for k in ("instead","care","live_from")]+[p["records"][0].pop("made_by"),p["screens"][0].pop("says")]);ok("asks for what is still open",c==0 and all(x in o for x in ("LOOK: what exists already","LOOK: who fixes it","LOOK: after which step","LOOK: where does it come from","Add 'says' to: Order form")),o)
+c,o=but(lambda p:(p["records"][0].update(made_by="the baker writes the first ones by hand, later F2"),p["features"][0].update(check="the buyer sees the order and its number")));ok("a sentence says where it comes from until then",c==0 and "LOOK" not in o,o)
+c,o=but(lambda p:(p.update(live_from="Baking list"),p["promises"][0].update(step="Baking list")));ok("proved in the step people start with",c==0,o)
 c,o=but(lambda p:p["features"][0].update(does="Payments"));ok("a feature without a verb","Start with a verb: Payments" in o,o)
 c,o=but(lambda p:p.pop("promises"));ok("no promises","LOOK: no promises" in o,o)
 c,o=but(lambda p:(p.update(risks=[],success=[]),p["features"].pop()));ok("advice, not a refusal",c==0 and "LOOK: no risks" in o and "LOOK: nothing is left for later" in o and "LOOK: nothing says how" in o,o)
@@ -95,7 +114,7 @@ for f in D.glob("SHP-02*"): f.unlink()
 # --- the plan changes, the picture doesn't
 c,o=but(lambda p:p["promises"][0].update(check="pull the plug after pressing Order, and it is still there"));ok("saved before the plan changed","changed after these were saved: SHP-01" in o,o)
 c,o=but(lambda p:p["features"][0].update(does="Order a cake"));ok("an old name","SHP-01 calls F1 'Order bread', and the plan says 'Order a cake'" in o,o)
-c,o=but(lambda p:(p["features"][0].update(id="F8"),p["promises"][0].update({"for":["F8"]}),[r["for"].__setitem__(r["for"].index("F1"),"F8") for k in ("screens","records","outside") for r in p[k] if "F1" in r["for"]],p["steps"][0].update(features=["F8"])));ok("a dropped feature","SHP-01 still shows 'Order bread' (F1), which is not in the plan" in o,o)
+c,o=but(lambda p:(p["features"][0].update(id="F8"),p["promises"][0].update({"for":["F8"]}),p["records"][0].update(made_by="F8"),[r["for"].__setitem__(r["for"].index("F1"),"F8") for k in ("screens","records","outside") for r in p[k] if "F1" in r["for"]],p["steps"][0].update(features=["F8"])));ok("a dropped feature","SHP-01 still shows 'Order bread' (F1), which is not in the plan" in o,o)
 c,o=save(json.dumps(PLAN).replace("Baker","Shopkeeper").replace("baker","shopkeeper"));ok("an old word on a card without a tag","'baker' was in a name you dropped" in o and "stands in SHP-01" in o,o)
 f=D/"_Cerebro/SHP blueprint.json";c,o=save(f.read_text("utf-8"));ok("a saved plan can be saved again, and still knows the old word",c==0 and "'baker' was in a name you dropped" in o,o)
 q=json.loads(f.read_text("utf-8"));q["still_right"]=["Baker"];c,o=save(q);ok("a word they looked at and kept",c==0 and "'baker' was" not in o,o)
@@ -119,10 +138,15 @@ c,o=draw('K("blue","code","Order bread","x",k="F1")',"- Order bread => from you:
 c,o=run("blueprint.py","tasks",to);ok("no tasks while a feature is in no picture",c!=0 and "no diagram shows 'See the orders'" in o,o)
 nf=D/"_Cerebro/SHP.json";draw('K("blue","code","Order bread","x",k="F1"),K("blue","code","See the orders","x",k="F2")',"- Order bread => from you: 24 Dec, agreed\n- See the orders => from you: 24 Dec, agreed")
 new=nf.read_text("utf-8");note=json.loads(new);note["diagrams"]["01"].pop("blueprint");nf.write_text(json.dumps(note),"utf-8");c,o=run("blueprint.py","tasks",to);ok("a picture without a mark counts as old",c!=0 and "changed after these were saved: SHP-01" in o,o);nf.write_text(new,"utf-8")
+c,o=run("blueprint.py","tasks",to);ok("no tasks while an answer went nowhere",c!=0 and 'no card names these answers of the user: 1 "My customers, and me"' in o and not to.exists(),o)
+heard=lambda p:(agree(p),p.update(heard=[1,2]));c,o=but(heard);ok("answers the plan follows",c==0 and "no card names" not in o and "changed after" not in o,o)
 c,o=run("blueprint.py","tasks",to);t=to.read_text("utf-8") if to.exists() else ""
-ok("tasks in order, each with a check",c==0 and "8 tasks in 2 steps" in o and [l[6:9] for l in t.splitlines() if l.startswith("- [ ]")]==[f"R{i}." for i in range(1,9)] and t.count("→ check: ")==8,o+t)
+ok("tasks in order, each with a check",c==0 and "11 tasks in 2 steps" in o and [l[6:].split()[0] for l in t.splitlines() if l.startswith("- [ ]")]==[f"R{i}." for i in range(1,12)] and t.count("→ check: ")==11,o+t)
 at=[t.rfind(x) for x in ("Buyers keep phoning","Buyer: Order bread (F1)","Always true: An order is never lost","Nobody comes back","## Step 2")];ok("risk first, then the feature, its promise, and the risk that needs them",at==sorted(at) and at[0]>0,t)
-ok("holds what an outsider needs",all(x in t for x in ("**Goal:** Fewer phone orders","**Approach:** One table, because 40 orders a day","**Assumed:** about 40","**Not in this version:** Pay online","SHP-01 Plan","**Fixed:** open before Easter","Nothing is kept too long: Order (1 year)","**Person:** Buyer, wants bread kept aside","**Screen:** Order form (F1): the bread, and one button","**Record:** Order (F1, F2): name and bread. Belongs to the shop. Kept 1 year. Seen by the shop","**Outside service:** Mail service (F1)","**Must be built so that:** the order is saved before the mail")),t)
+ok("holds what an outsider needs",all(x in t for x in ("**Goal:** Fewer phone orders","**Approach:** One table, because 40 orders a day","**Assumed:** about 40","**Not in this version:** Pay online","SHP-01 Plan","**Fixed:** open before Easter","Nothing is kept too long: Order (1 year)","**Person:** Buyer, wants bread kept aside","**Screen:** Order form (F1): the bread, and one button","**Record:** Order (F1, F2): name and bread. Belongs to the shop. Kept 1 year. Seen by the shop","**Outside service:** Mail service (F1)","**Must be built so that:** the order is saved before the mail","**Why not The phone:** it rings","**Looked after by:** the baker's sister","When empty or failing it says: No orders yet","Made by: F1. Wrong or called off: the buyer phones","a lost Order can be brought back","What is assumed is true","Write down how it is today","**Next:** R1.","Did it work?")),t)
+again=P/"docs/plans/again.md";to.write_text(t.replace("- [ ] R4.","- [x] R4.").replace("- [ ] R6. Always true: An order","- [x] R6. Always true: No order"),"utf-8");c,o=run("blueprint.py","tasks",again,to);u=again.read_text("utf-8") if again.exists() else ""
+ok("done work stays ticked, changed work doesn't",c==0 and "1 were done and didn't change" in o and "LOOK: R6 was done, and the plan changed it" in o and u.count("- [x]")==1 and "- [x] R4. Buyer: Order bread" in u and "a part is built" in u and "**Next:** R1." in u,o+u)
+c,o=run("blueprint.py","tasks",P/"docs/plans/more.md",P/"nothing.md");ok("an earlier list that isn't there",c!=0 and "can't read" in o and "Traceback" not in o,o);again.unlink()
 k=T/"SHP-03.py";k.write_text('from kit import *\nd=D(1)\nd.head("lock","blue","SHP-03: Corner Shop, roadmap","Nothing is built yet")\nr,y=d.zrow(0,"blue","Z",[K("blue","code","Order bread","Ordering, Baking list",k="F1")])\nd.key(y+30)\nd.save("SHP-03.excalidraw")\n',"utf-8")
 m=T/"SHP-03.md";m.write_text("- Order bread => from you: 24 Dec, agreed\n","utf-8");c,o=run("publish.py","SHP","03","Roadmap","blueprint",k,m);ok("the key must say what dashed means here",c!=0 and "Dashed: suggested, not agreed yet" in o,o)
 k.write_text(k.read_text("utf-8").replace("d.key(y+30)",'d.key(y+30,"Dashed: suggested, not agreed yet")'),"utf-8");c,o=run("publish.py","SHP","03","Roadmap","blueprint",k,m);ok("the right key",c==0,o)
