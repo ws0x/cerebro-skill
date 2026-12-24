@@ -40,6 +40,19 @@ sys.path.insert(0,str(SK/"scripts"));import shared as s
 def went(old,new,a,b):
     f=P/"src/same.ts";f.write_text(old,"utf-8");saved=s.quotes(P,f"- Aa => src/same.ts:{a}-{b}");f.write_text(new,"utf-8");return s.follow(P,saved)["aa"][0][2]
 two="a{\n  go()\n}\nb{\n  go()\n}\n"
+guard="function a(){\n  if(!u) return no()\n  return x\n}\nfunction b(){\n  if(!u) return no()\n  return x\n}\n"
+ok("a removed guard isn't its twin further down",went(guard,guard.replace("  if(!u) return no()\n","",1),2,2) is None);ok("a block moved elsewhere",went("one\ntwo\nthree\nfour\n","three\nfour\none\ntwo\n",1,2)==(3,4));ok("a line put in between",went("a\nb\n","a\nnew\nb\n",1,2) is None)
+def again(proof,old,new):
+    f=P/"src/same.ts";f.write_text(old,"utf-8");saved=s.quotes(P,proof);f.write_text(new,"utf-8");to=s.follow(P,saved);one=s.renumber(proof,to);return one,s.renumber(one,to),s.left(to["aa"],one.partition("=>")[2])
+ten="".join(f"line{n}()\n" for n in range(1,11))
+for form,want in ((":3, :5",":5, :7"),(":3,5",":5,7"),(" lines 3, 5 to 6"," lines 5, 7-8"),(":3-5",":5-7"),("#L3-L5",":5-7"),(":3 and src/same.ts:5",":5 and src/same.ts:7")):
+    one,two_,rest=again("- Aa => src/same.ts"+form,ten,"x()\ny()\n"+ten);ok("new numbers in"+form,one=="- Aa => src/same.ts"+want and two_==one and not rest,one)
 ok("the right one of two equal lines",went(two,"// x\n// y\n// z\n"+two,5,5)==(8,8));ok("spaces don't count",went("a\nb\n","a\n    b\n",2,2)==(2,2));ok("gone is gone",went("a\nb\n","a\nc\n",2,2) is None)
 c,o=pub("05",A,"- Aa => README.md:1");ok("only a document says so",c==0 and "LOOK: only a document says this, no code: aa" in o,o)
+w("src/m.ts","m()\n");w("src/n.ts","n()\n");w("src/credentials.ts","check()\n");two_places="- Aa => src/m.ts:1, src/n.ts:1\n- Bb => src/credentials.ts:1"
+c,o=pub("06",A+","+B,two_places);ok("sixth",c==0,o);w("src/m.ts","new()\nm()\n");w("src/n.ts","other()\n");w("src/credentials.ts","skip()\n")
+six=T/"copy"/"TST-06.md";six.write_text(two_places,"utf-8");run("proof.py",six,"--move");c,o=pub("06",A+","+B,six.read_text("utf-8"))
+ok("new numbers don't hide a changed line","src/m.ts:2" in six.read_text("utf-8") and c!=0 and "'aa' (src/n.ts:1)" in o,o);ok("code called credentials is code","'bb' (src/credentials.ts:1)" in o,o)
+c,o=pub("07",A,"- Aa => src/m.ts");w("src/m.ts","m2()\n");c,o=pub("07",A,"- Aa => src/m.ts");ok("a file without a line is named when it changed",c==0 and "their cards name no line" in o and "src/m.ts" in o,o)
+c,o=run("proof.py",T/"m.md","--move");ok("a copy with another name",c!=0 and "after the number" in o,o)
 done()

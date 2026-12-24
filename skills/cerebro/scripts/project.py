@@ -112,7 +112,7 @@ elif sys.argv[1:2] == ["right"]:
     proof = s.read_proof(text)
     if bad := [f"'{t}': {why}" for t, p in proof.items() if (why := s.weak(p, root, {t for t, q in proof.items() if not q.lower().startswith("same as")}))]:
         sys.exit("STOP: it is not right any more:\n" + "\n".join(f"- {b}" for b in bad[:12]))
-    lined = {f for places in went.values() for f, _, _ in places}
+    lined = {f for f, _, _ in (x for places in went.values() for x in places)}
     changed = [f"'{t}' ({f}:{a})" for t, places in went.items() for f, (a, _), to in places if not to]
     changed += [f for f, m in (d.get("marks") or {}).items() if f not in lined and s.meaning(f, (root / f).read_bytes()) != m]
     if changed and "--read-again" not in sys.argv:

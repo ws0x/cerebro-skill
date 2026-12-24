@@ -102,12 +102,12 @@ def unproved(elements, proof, root, mode):
 
 
 def stale(code, number, diagram, root, proof_text, elements):
-    """Cards and arrows with the same words and the same proof as in the saved version, though the lines behind them are not what they were."""
+    """Cards and arrows that say what the saved version said, though the lines behind them are not what they were."""
     folder = s.NOTES / f"{code} proof"
-    was_proof, was_shape = folder / f"{code}-{number}.md", folder / f"{code}-{number}.shape.json"
-    if not diagram or not was_proof.is_file() or not was_shape.is_file():
+    was_shape = folder / f"{code}-{number}.shape.json"
+    if not diagram or not was_shape.is_file():
         return []
-    was, now = s.read_proof(was_proof.read_text(encoding="utf-8")), s.read_proof(proof_text)
+    now = s.read_proof(proof_text)
     words = {flat(v[1]) for v in json.loads(was_shape.read_text(encoding="utf-8")).values() if v[1]}
     said, boxes = {}, s.boxes(elements)
     for e in elements:
@@ -116,11 +116,8 @@ def stale(code, number, diagram, root, proof_text, elements):
     new_words = {s.title(next(e for e in es if e["fontSize"] == 18)) for es in said.values() if any(e["fontSize"] == 18 for e in es) and any(flat(e["text"]) not in words for e in es)}
     out = []
     for title, places in s.follow(root, s.kept_lines(code, number, diagram, root)).items():
-        if now.get(title) != was.get(title) or title in new_words:
-            continue
-        for path, (a, b), to in places:
-            if to != (a, b):
-                out.append((title, f"{path}:{a}", to))
+        if title in now and title not in new_words:
+            out += [(title, f"{path}:{a}", to) for path, (a, _), to in s.left(places, now[title])]
     return out
 
 
@@ -186,8 +183,9 @@ def main():
     elif a.mode == "design" and plan.get("decision") == a.number:  # the architecture side of the same plan
         wrong += s.unsaid(proof, plan)
     old = stale(a.code, a.number, recorded, root, proof_text, elements)
-    if moved := [f"'{t}': {at} is at line {to[0]} now" for t, at, to in old if to]:
-        wrong.append("the code moved under this proof. Run proof.py on your copy with --move, then look at each line again: " + "; ".join(moved[:6]) + (f" and {len(moved) - 6} more" if len(moved) > 6 else ""))
+    if (moved := [f"'{t}': {at} is at line {to[0]} now" for t, at, to in old if to]) and not a.read_again:
+        wrong.append("the code moved under this proof. Run proof.py on your copy with --move, then look at each line again: " + "; ".join(moved[:6]) + (f" and {len(moved) - 6} more" if len(moved) > 6 else "")
+                     + ". Only if you mean the line that is there now, add --read-again")
     if changed := [f"'{t}' ({at})" for t, at, to in old if not to]:
         if not a.read_again:
             wrong.append("these lines say something else than when the picture was drawn, and their cards are still the same: " + ", ".join(changed[:8]) + (f" and {len(changed) - 8} more" if len(changed) > 8 else "")
@@ -253,6 +251,9 @@ def main():
         print(f"LOOK: {loose} arrows don't join two cards, so nobody checked their proof. Join them with d.link, or give d.arrow both ids.")
     if spare:
         print("LOOK: these proof lines match nothing in the drawing: " + ", ".join(spare[:8]))
+    whole = [f for t, p in proof.items() if t in cards for f in s.cited(p, root)[0] if not s.spans(p, f) and (recorded or {}).get("marks", {}).get(f, m := s.meaning(f, (root / f).read_bytes())) != m]
+    if whole:
+        print("LOOK: these files changed, and their cards name no line, so nobody knows if the card is still right: " + ", ".join(dict.fromkeys(whole)))
     docs = [t for t, p in proof.items() if t in cards and not s.OPEN.match(p) and not s.DATE.search(p) and (c := s.cited(p, root))[0] and not c[1] and all(s.DOC.search(f) for f in c[0])]
     if docs:
         print("LOOK: only a document says this, no code: " + ", ".join(docs[:8]))

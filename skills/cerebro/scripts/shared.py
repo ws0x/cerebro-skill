@@ -1,4 +1,5 @@
 """Where things live, and the project notes. The notes sit beside the diagrams so a skill update can't wipe them."""
+import difflib
 import hashlib
 import json
 import os
@@ -176,47 +177,94 @@ def rows(data):
     return (data[:-1] if data.endswith(b"\n") else data).decode("utf-8", "replace").split("\n") if data else []
 
 
+def tidy(text):
+    """The other ways to write a place, turned into 'a/b.ts:3-5'."""
+    text = re.sub(r"(?<=[\w)\]])\\(?=[\w(\[.])", "/", text)
+    text = re.sub(r"(\.\w+`?)#L(\d+)(?:[-–]L?(\d+))?", lambda m: f"{m.group(1)}:{m.group(2)}" + (f"-{m.group(3)}" if m.group(3) else ""), text)
+    text = re.sub(r"(?<=\d)–(?=\d)", "-", text)
+    return re.sub(r"(\.\w+`?:\d+):\d+", r"\1", text)  # line:column
+
+
+RANGE = re.compile(r"(\d+)(?:\s*(?:-|to)\s*(\d+))?")
+
+
+def place(path):
+    """Matches this path and the line numbers after it: a.ts:3-5   a.ts:3, :9   a.ts:3,9   a.ts lines 3, 7 to 9 and 12"""
+    more = r"(?:\s*(?:,|-|to|and)\s*)+\d+"
+    return re.compile(r"(?<![\w/.-])(" + re.escape(path) + r"`?)(:\d+(?:-\d+)?(?:\s*,\s*:\d+(?:-\d+)?|\s*,\s*\d+(?:-\d+)?(?=\s*(?:[,;)]|$)))*|\s+lines?\s+\d+(?:" + more + ")*)")
+
+
 def spans(text, path):
-    """The line numbers a proof line gives for this path: 'a.ts:3-5' or 'a.ts lines 3, 7 to 9'."""
-    out = [(int(a), int(b or a)) for a, b in re.findall(r"(?<![\w/.-])" + re.escape(path) + r"`?:(\d+)(?:-(\d+))?", text)]
-    for said in re.findall(r"(?<![\w/.-])" + re.escape(path) + r"`?\s+lines?\s+(\d+(?:(?:\s*(?:,|-|to|and)\s*)+\d+)*)", text):
-        out += [(int(a), int(b or a)) for a, b in re.findall(r"(\d+)(?:\s*(?:-|to)\s*(\d+))?", said)]
-    return out
+    """The line numbers a proof line gives for this path."""
+    return [(int(a), int(b or a)) for m in place(path).finditer(tidy(text)) for a, b in RANGE.findall(m.group(2))]
+
+
+def bare(word):
+    """Without the brackets of the sentence around it. Brackets inside a path stay: (shop)/[id]/page.tsx"""
+    word = word.strip().rstrip(".:")
+    for a, b in ("()", "[]"):
+        depth, first = 0, None
+        for n, c in enumerate(word):
+            depth += (c == a) - (c == b)
+            first = n if first is None and c == b and depth == 0 else first
+        if word.startswith(a) and (depth > 0 or first == len(word) - 1):
+            word = word[1:]
+        if word.endswith(b) and word.count(b) > word.count(a):
+            word = word[:-1]
+    return word.rstrip(".:")
 
 
 def cited(text, root):
-    """The files, folders and mistakes in a proof line. A path that is not there, or a line past the end, is a mistake."""
+    """The files, folders and mistakes in a proof line. A path that is not there, an empty line or one past the end is a mistake."""
     files, folders, wrong = [], [], []
+    text = tidy(text)
     for word in words(text):
-        m = re.fullmatch(r"(.+?)(?::(\d+)(?:-(\d+))?)?", word.strip().rstrip(".:"))
+        m = re.fullmatch(r"(.+?)(:\d+(?:-\d+)?)?", bare(word))
         if not m or "://" in word or word.startswith("/"):
             continue
-        tries = [m.group(1), m.group(1).strip("()[]"), m.group(1).lstrip("([")]
-        if tries[1].startswith("/") or ".." in tries[1].split("/"):
+        path = m.group(1)
+        if path.startswith("/") or ".." in path.split("/"):
             continue
-        inside = "/" in m.group(1).strip("/") or m.group(1).endswith("/")
-        for path in tries:
-            here = root / path
-            if here.is_file() and (inside or re.search(r"[.A-Z]", path)):
-                files.append(path)
-                said = [int(n) for n in m.groups()[1:] if n] + [n for span in spans(text, path) for n in span]
-                if said and max(said) > (last := len(rows(here.read_bytes()))):
-                    wrong.append(f"{path} has no line {max(said)}, it ends at {last}")
-                break
-            if inside and here.is_dir():
-                folders.append(path.rstrip("/") + "/")
-                break
+        inside, here = "/" in path.strip("/") or path.endswith("/"), root / path
+        if here.is_file() and (inside or re.search(r"[.A-Z]", path)):
+            real = here.resolve().as_posix()
+            if real.lower().endswith("/" + path.lower()) and not real.endswith("/" + path):  # Windows doesn't care, a server does
+                wrong.append(f"{path} is written {real[-len(path):]}")
+                continue
+            if path in files:
+                continue
+            files.append(path)
+            said = spans(text, path)
+            if said and secret(path):
+                wrong.append(f"{path} holds keys and is never opened, so no line of it can be shown. Name the code that uses it")
+            elif said:
+                lines = rows(here.read_bytes())
+                wrong += [f"{path} has no line {b}, it ends at {len(lines)}" for _, b in said if b > len(lines)][:1]
+                wrong += [f"{path}: {b} comes before {a}" for a, b in said if b < a]
+                wrong += [f"line {a} of {path} is empty" for a, b in said if 0 < a <= b <= len(lines) and not any(x.strip() for x in lines[a - 1:b])]
+        elif inside and here.is_dir():
+            folders.append(path.rstrip("/") + "/")
         else:
-            path = tries[1]
             host = "." in path.split("/")[0].strip(".")  # example.com/page.html is an address
             if inside and not host and (re.search(r"\.[a-zA-Z]\w{0,8}$", path) or re.fullmatch(r"[\w@.()\[\]+-]+(/[\w@.()\[\]+-]+)*/", path)):
                 wrong.append(f"no file or folder {path}")
+            elif not inside and m.group(2) and pathlib.PurePosixPath(path).suffix.lower() in CODE | {".json", ".yml", ".yaml", ".toml", ".md"}:
+                wrong.append(f"no file {path} here. Write its whole path inside the project")
     return files, folders, wrong
 
 
-# never opened, not even to confirm one harmless value. Examples without real values are fine
-SECRET = re.compile(r"(^|/)(\.env(?![^/]*(example|sample|template|dist))[^/]*|[^/]*\.(pem|key|p12|pfx|keystore|jks|ppk|tfstate|tfstate\.backup|tfvars|tfvars\.json|kdbx)|id_(rsa|dsa|ecdsa|ed25519)"
-                    r"|credentials[^/]*|secrets?\.[^/]*|wp-config\.php|\.npmrc|\.pypirc|\.netrc|\.pgpass|\.htpasswd|\.git-credentials|kubeconfig|local\.properties|[^/]*service[-_]?account[^/]*\.json)$", re.I)
+KEYS = re.compile(r"(\.env(\..+)?|.+\.env|.*\.(pem|key|p12|pfx|keystore|jks|ppk|kdbx|tfstate(\.backup)?|tfvars(\.json)?)|id_(rsa|dsa|ecdsa|ed25519)|wp-config\.php"
+                  r"|\.(npmrc|pypirc|netrc|pgpass|htpasswd|git-credentials)|kubeconfig|local\.properties|.*(service[-_]?account|adminsdk).*\.json)$", re.I)
+MAYBE = re.compile(r"(credentials|secrets?)(\..*)?$", re.I)  # src/credentials.ts is code, credentials.json is not
+SAMPLE = re.compile(r"[._-](example|sample|template|dist)(?![a-z])", re.I)
+
+
+def secret(path):
+    """A file that holds keys. It is never opened, not even to confirm one harmless value."""
+    name = pathlib.PurePosixPath(path).name
+    return not SAMPLE.search(name) and bool(KEYS.match(name) or MAYBE.match(name) and pathlib.PurePosixPath(name).suffix.lower() not in CODE)
+
+
 DOC = re.compile(r"\.(md|mdx|txt|rst|adoc)$", re.I)
 PLANS = ("design", "blueprint")  # the modes that draw what is not built yet
 DATE = re.compile(r"\b\d{4}-\d\d-\d\d\b|\b\d{1,2} (?:Jan|Feb|Mar|Apr|May|Jun|Jul|Aug|Sep|Oct|Nov|Dec)[a-z]*\b(?: \d{4})?")
@@ -233,12 +281,8 @@ def weak(proof, root, others=()):
         return "; ".join(wrong)
     if m := OPEN.match(proof):
         return None if len(proof[m.end():].split()) >= 3 else f"'{m.group(1).lower()}:' needs its reason"
-    if files and not folders and not DATE.search(proof):
-        if all(SECRET.search(f) and not is_code(f) for f in files):
-            return f"{files[0]} holds keys and is never opened, so it can't show this. Name the code that uses it"
-        places = [(f, span) for f in files for span in spans(proof, f)]
-        if places and len({f for f, _ in places}) == len(set(files)) and not any(line.strip() for f, (a, b) in places for line in rows((root / f).read_bytes())[a - 1:b]):
-            return f"line {places[0][1][0]} of {places[0][0]} is empty"
+    if files and not folders and not DATE.search(proof) and all(map(secret, files)):
+        return f"{files[0]} holds keys and is never opened, so it can't show this. Name the code that uses it"
     if files or folders:
         return None
     if proof.lower().startswith("same as "):
@@ -380,38 +424,61 @@ def outdated(root, diagram, proof_text=""):
 
 
 def quotes(root, proof_text, read=None):
-    """A fingerprint of every cited line and its neighbours: {title: [[path, first, last, lines, before, after]]}. No words of the code, because drawings get shared."""
-    read, seen, out = read or (lambda path: (root / path).read_bytes() if (root / path).is_file() else None), {}, {}
+    """Fingerprints of the cited lines, and of the files around them: {"places": {title: [[path, first, last]]}, "files": {path: one code per line}}.
+    No words of the code, because drawings get shared."""
+    read = read or (lambda path: (root / path).read_bytes() if (root / path).is_file() else None)
+    out, gone = {"places": {}, "files": {}}, set()
     for title, proof in read_proof(proof_text).items():
-        for path in dict.fromkeys(w for w in cited(proof, root)[0]):
-            if SECRET.search(path):
+        for path in cited(proof, root)[0]:
+            if not (said := spans(proof, path)) or secret(path) or path in gone:
                 continue
-            if path not in seen:
-                seen[path] = None if (data := read(path)) is None else [thumb(x) for x in rows(data)]
-            for a, b in spans(proof, path):
-                if (all_ := seen[path]) is not None and 0 < a <= b <= len(all_):
-                    out.setdefault(title, []).append([path, a, b, all_[a - 1:b], all_[max(0, a - 4):a - 1], all_[b:b + 3]])
+            if path not in out["files"]:
+                if (data := read(path)) is None:
+                    gone.add(path)
+                    continue
+                out["files"][path] = " ".join(map(thumb, rows(data)))
+            last = out["files"][path].count(" ") + 1
+            out["places"].setdefault(title, []).extend([path, a, b] for a, b in dict.fromkeys(said) if 0 < a <= b <= last)
     return out
 
 
 def thumb(line):
-    return hashlib.sha256(" ".join(line.split()).encode()).hexdigest()[:10]
+    return hashlib.sha256(" ".join(line.split()).encode()).hexdigest()[:8]
+
+
+def aligned(old, new):
+    """{line of the old file: the same line in the new one}, counted from 0, as a comparison of the two shows it."""
+    head = 0
+    while head < min(len(old), len(new)) and old[head] == new[head]:
+        head += 1
+    tail = 0
+    while tail < min(len(old), len(new)) - head and old[-1 - tail] == new[-1 - tail]:
+        tail += 1
+    out = {n: n for n in range(head)} | {len(old) - 1 - n: len(new) - 1 - n for n in range(tail)}
+    a, b = old[head:len(old) - tail], new[head:len(new) - tail]
+    for block in difflib.SequenceMatcher(None, a, b, len(a) + len(b) > 4000).get_matching_blocks() if a and b else []:
+        out |= {head + block.a + n: head + block.b + n for n in range(block.size)}
+    return out
 
 
 def follow(root, saved):
     """Where the cited lines are now: {title: [(path, (first, last), (first, last) or None)]}. None: they are gone or say something else."""
-    files, out = {}, {}
-    for title, places in saved.items():
-        for path, a, b, lines, before, after in places:
-            if path not in files:
-                files[path] = [thumb(x) for x in rows((root / path).read_bytes())] if (root / path).is_file() else []
-            now, best = files[path], []
-            for n in range(len(now) - len(lines) + 1):
-                if now[n:n + len(lines)] == lines:  # the same words can stand in two places: the neighbours tell which
-                    near = sum(x == y for x, y in zip(reversed(before), reversed(now[max(0, n - 3):n]))) + sum(x == y for x, y in zip(after, now[n + len(lines):n + len(lines) + 3]))
-                    best.append((near, n == a - 1, -abs(n - a + 1), n))
-            top = max(best) if best else None
-            out.setdefault(title, []).append((path, (a, b), (top[3] + 1, top[3] + len(lines)) if top else None))
+    now, same, out = {}, {}, {}
+    for path, codes in saved.get("files", {}).items():
+        here = root / path
+        now[path] = list(map(thumb, rows(here.read_bytes()))) if here.is_file() else []
+        same[path] = aligned(codes.split(" "), now[path])
+    for title, places in saved.get("places", {}).items():
+        for path, a, b in places:
+            to = [same[path].get(n) for n in range(a - 1, b)]
+            if None in to or to != list(range(to[0], to[0] + len(to))):
+                old = saved["files"][path].split(" ")
+                find = old[a - 1:b]
+                at = lambda lines: [n for n in range(len(lines) - len(find) + 1) if lines[n:n + len(find)] == find]  # noqa: E731
+                one = at(now[path])
+                # moved past other lines. A twin of the line somewhere else is not the line
+                to = list(range(one[0], one[0] + len(find))) if len(one) == 1 and len(at(old)) == 1 else None
+            out.setdefault(title, []).append((path, (a, b), (to[0] + 1, to[-1] + 1) if to else None))
     return out
 
 
@@ -430,16 +497,29 @@ def kept_lines(code, number, diagram, root):
     return quotes(root, proof.read_text(encoding="utf-8"), then)
 
 
-def renumber(proof_text, moved):
-    """Write the new line numbers into a proof, for lines that only moved. moved: what follow() returned."""
+def left(went, proof):
+    """What follow() found and this proof line doesn't take into account yet. The rest is right, or was already corrected."""
+    out = []
+    for path in dict.fromkeys(p for p, _, _ in went):
+        places, cites = [(was, to) for p, was, to in went if p == path], set(spans(proof, path))
+        corrected = {to or was for was, to in places} <= cites
+        out += [(path, was, to) for was, to in places if to != was and was in cites and not (to and corrected)]
+    return out
+
+
+def renumber(proof_text, went):
+    """Write the new line numbers into a proof, for lines that only moved. went: what follow() returned. Doing it twice changes nothing."""
     out = []
     for line in proof_text.split("\n"):
-        title, arrow, rest = line.lstrip("-* ").partition("=>")
-        for path, (a, b), to in moved.get(flat(title), []) if arrow else []:
-            if to and to != (a, b):
-                new = f"{to[0]}-{to[1]}" if b > a else str(to[0])
-                rest = re.sub(r"(?<![\w/.-])(" + re.escape(path) + rf"`?):{a}" + (rf"-{b}" if b > a else r"(?:-\d+)?") + r"(?![\d-])", lambda m: f"{m.group(1)}:\0{new}", rest, count=1)
-        out.append(line[:len(line) - len(line.lstrip("-* "))] + title + arrow + rest.replace("\0", "") if arrow else line)
+        title, arrow, rest = line.partition("=>")
+        for path in dict.fromkeys(p for p, _, _ in went.get(flat(title.lstrip("-* ")), [])) if arrow else []:
+            mine = went[flat(title.lstrip("-* "))]
+            to = {was: new for p, was, new in mine if p == path and new and new != was}
+            if not to or not any(p == path for p, _, new in left(mine, rest) if new) or not {was for p, was, _ in mine if p == path} <= set(spans(rest, path)):
+                continue
+            fresh = lambda m: "{}-{}".format(*new) if (new := to.get((int(m.group(1)), int(m.group(2) or m.group(1))))) and new[1] > new[0] else str(new[0]) if new else m.group()  # noqa: E731, B023
+            rest = place(path).sub(lambda m: m.group(1) + RANGE.sub(fresh, m.group(2)), tidy(rest))  # noqa: B023
+        out.append(title + arrow + rest)
     return "\n".join(out)
 
 
