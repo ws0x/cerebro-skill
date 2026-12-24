@@ -364,6 +364,7 @@ def main():
     except (OSError, ValueError) as e:
         sys.exit(f"NOT SAVED: can't read the proof file {a.proof}: {e}")
 
+    a.allow = list(dict.fromkeys([*(recorded or {}).get("allow", []), *a.allow]))  # what the user agreed to for this diagram stays agreed
     if recorded and flat(recorded["name"]) != flat(a.purpose):
         print(f"LOOK: {label} was called '{recorded['name']}' until now. Not meant? project.py back {a.number}")
     if recorded and not old_files:

@@ -25,10 +25,19 @@ ok("a name too long for a file on Linux",bool(s.bad_name("日"*58)) and not s.ba
 # --- moving up from 1.1.0, and living beside it
 def old_kit(e):  # 1.1.0 kept nine fields, and put the box of a tag elsewhere
     return {x["id"]: s.look(x)[:9] for x in e}
-R=lambda i,x,w=30,c="#111111",t="rectangle",**k: dict({"id":i,"type":t,"x":x,"y":0,"width":w,"height":20,"strokeColor":c,"backgroundColor":"#fff","strokeStyle":"solid","strokeWidth":1,"groupIds":[]},**k)
-was=[R("a",0,200),R("t",50)];newer=[R("a",0,200),R("t",14)]
-out,kept,stuck=carry.carry(old_kit(was),[R("a",300,200),R("t",350)],newer);ok("a card with a tag, dragged before the upgrade",not stuck and [e["x"] for e in out]==[300,314],str((stuck,[e["x"] for e in out])))
-out,kept,stuck=carry.carry(old_kit(was),[],newer);ok("and one that was deleted leaves nothing",not out and not stuck,str(out))
+R=lambda i,x,w=30,h=20,y=0,c="#111111",t="rectangle",g=(),**k: dict({"id":i,"type":t,"x":x,"y":y,"width":w,"height":h,"strokeColor":c,"backgroundColor":"#fff","strokeStyle":"solid","strokeWidth":1,"groupIds":list(g)},**k)
+def C_(n,x,name,y=0,tag=60):  # a card: box, tag, title, text
+    i=str(n);return [R("b"+i,x,200,100,y,g=[i]),R("t"+i,x+tag,30,20,y-14,g=[i]),R("k"+i,x+tag+5,9,14,y-11,t="text",g=[i],text=i,fontSize=13),R("n"+i,x+50,80,20,y+40,t="text",g=[i],text=name,fontSize=18),R("x"+i,x+20,20,20,y+70,t="text",g=[i],text="x",fontSize=15)]
+def after(was,user,newer): out,kept,stuck=carry.carry(old_kit(was),user,newer);return {e["id"]:e for e in out},stuck
+drag=lambda es,by: [dict(e,x=e["x"]+by) for e in es];red=lambda es,i: [dict(e,backgroundColor="red") if e["id"]==i else e for e in es]
+was=C_(1,0,"Aa")+C_(2,300,"Bb")
+out,stuck=after(was,C_(1,0,"Aa")+drag(C_(2,300,"Bb"),500),C_(1,0,"Aa",tag=14)+C_(2,300,"Bb",tag=14));ok("a card with a tag, dragged before the upgrade",not stuck and out["b2"]["x"]==800 and out["t2"]["x"]==814 and out["t1"]["x"]==14,str(stuck))
+out,stuck=after(was,C_(1,0,"Aa"),C_(1,0,"Aa",tag=14)+C_(2,300,"Bb",tag=14));ok("one that was deleted leaves nothing",set(out)=={"b1","k1","t1","n1","x1"} and not stuck,str((sorted(out),stuck)))
+REDS=lambda out: [i for i,e in out.items() if e["backgroundColor"]=="red"]
+for name,newer,want in [("a zone above, and another neighbour",C_(1,0,"Bb",y=300)+C_(2,300,"Cc",y=300),["b1"]),("the same places, other cards",C_(1,0,"Bb")+C_(2,300,"Cc"),["b1"]),("the other order",C_(1,0,"Bb")+C_(2,300,"Aa"),["b1"]),("the other order, and lower",C_(1,0,"Bb",y=300)+C_(2,300,"Aa",y=300),["b1"]),("only a new name",C_(1,0,"Aa")+C_(2,300,"Bb, renamed"),["b2"])]:
+    out,stuck=after(was,red(was,"b2"),newer);ok("a red box stays with its card: "+name,REDS(out)==want and not stuck,str((REDS(out),stuck)))
+out,stuck=after(was,red(was,"b2"),C_(1,0,"Aa",y=300)+C_(2,300,"Cc",y=300));ok("its card is gone, so it asks",not REDS(out) and bool(stuck),str(REDS(out)))
+out,stuck=after(was,C_(1,0,"Aa"),C_(1,0,"Aa",y=300)+C_(2,300,"Cc",y=300));ok("a new card keeps its box",{"b2","n2"}<=set(out),str(sorted(out)))
 N={"AAA":{"folder":str(P),"repo":"","diagrams":{}},"BBB":{"folder":str(T/"wt"),"repo":"","diagrams":{}}};git("worktree","add","-q",str(T/"wt"))
 ok("a worktree with its own code",s.find(N,T/"wt","")=="BBB" and s.find({"AAA":N["AAA"]},T/"wt","")=="AAA" and s.find(N,P,"")=="AAA")
 f=T/"X.shape.json";full={"a":s.look(E0)};s.keep_shape(f,full);ok("1.1.0 finds the nine fields it knows",len(load(f)["a"])==9 and s.kept_shape(f)==full)
@@ -36,4 +45,5 @@ f.write_text(json.dumps({"a":s.look(dict(E0,x=70))[:9]}),"utf-8");ok("what 1.1.0
 c,o=pub("03",'K("blue","mail","Help","help@bakery.example")',"- Help => src/a/one.ts:1","design","--allow","help@bakery.example");NF=D/"_Cerebro/TST.json";n=load(NF);n["diagrams"]["03"].pop("allow",None);NF.write_text(json.dumps(n),"utf-8")
 c,o2=run("share.py");ok("an old diagram with an address is asked about","help" in o2 and "Not exported" in o2,o+o2)
 c,o=run("share.py","--allow","help@bakery.example");ok("and the answer is kept",load(NF)["diagrams"]["03"].get("allow")==["help@bakery.example"],o);c,o=run("share.py");ok("so nobody asks again","Not exported" not in o,o)
+c,o=pub("03",'K("blue","mail","Help","help@bakery.example")',"- Help => src/a/one.ts:1","design");ok("nor at the next save",c==0 and load(NF)["diagrams"]["03"]["allow"]==["help@bakery.example"],o)
 done()

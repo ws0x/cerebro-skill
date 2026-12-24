@@ -11,16 +11,39 @@ from shared import alike as same, look as seen
 DIGITS = "0123456789ABCDEFGHIJKLMNOPQRSTUVWXYZabcdefghijklmnopqrstuvwxyz"
 
 
+def cards(base, new):
+    """Which card each element belongs to: {id: title} for the new drawing, {id: the texts in its card} for the old one, whose record holds no groups."""
+    named = {g: e["text"] for e in new if e["type"] == "text" and e.get("fontSize") == 18 for g in e.get("groupIds") or []}
+    title = {e["id"]: next((named[g] for g in e.get("groupIds") or [] if g in named), None) for e in new}
+    holds = lambda r, v, up=0: r[2] <= v[2] + v[4] / 2 <= r[2] + r[4] and r[3] - up <= v[3] + v[5] / 2 <= r[3] + r[5]  # noqa: E731
+    big = [v for v in base.values() if v[0] == "rectangle" and v[4] > 60 and v[5] > 40]
+    big = [r for r in big if not any(o is not r and o[4] * o[5] < r[4] * r[5] and holds(r, o) for o in big)]  # a zone is no card
+    words = {}
+    for i, v in base.items():
+        around = next((r for up in (0, 20) for r in big if holds(r, v, up)), None)  # a tag sits on the top edge
+        words[i] = {o[1] for o in base.values() if o[0] == "text" and holds(around, o)} if around else set()
+    return title, words
+
+
 def pairs(base, new):
     """Which element of the new drawing is which of the old one. Ids can't tell: they count up, so one new card shifts them."""
     left, found = collections.defaultdict(list), {}
+    title, words = cards(base, new)
+    titles, before = {t for t in title.values() if t}, set().union(*words.values()) if words else set()
+
+    def other(i, n):
+        """The same place, but another card stands there now."""
+        t = title[n]
+        return bool(t) and t not in words[i] and (t in before or bool(words[i] & titles))
     for e in new:
         left[repr(seen(e)[:9])].append(e["id"])
     for i, v in base.items():
-        if left[repr(v[:9])]:
-            found[i] = left[repr(v[:9])].pop(0)
+        row = left[repr(v[:9])]
+        if n := next((n for n in row if not other(i, n)), None):
+            found[i] = n
+            row.remove(n)
     taken = set(found.values())
-    words = lambda rows: {k: ids[0] for k, ids in rows.items() if len(ids) == 1}  # noqa: E731
+    once = lambda rows: {k: ids[0] for k, ids in rows.items() if len(ids) == 1}  # noqa: E731
     was, now = collections.defaultdict(list), collections.defaultdict(list)
     for i, v in base.items():
         if i not in found and v[0] == "text":
@@ -28,17 +51,18 @@ def pairs(base, new):
     for e in new:
         if e["id"] not in taken and e["type"] == "text":
             now[e["text"], e["strokeColor"]].append(e["id"])
-    now = words(now)
-    found |= {i: now[k] for k, i in words(was).items() if k in now}
-    # the same shapes in the same order, only elsewhere: a newer kit puts a tag or an icon in another place
+    now = once(now)
+    found |= {i: now[k] for k, i in once(was).items() if k in now and not other(i, now[k])}
+    # the same card in another place, or with its tag or icon elsewhere, as a newer kit does: its parts, in their order
     was, now, taken = collections.defaultdict(list), collections.defaultdict(list), set(found.values())
-    for i, v in base.items():
-        if i not in found and v[0] not in ("text", "arrow"):
-            was[repr([v[0], *v[4:9]])].append(i)
     for e in new:
-        if e["id"] not in taken and e["type"] not in ("text", "arrow"):
+        if e["id"] not in taken and e["type"] != "arrow" and title[e["id"]]:
             v = seen(e)
-            now[repr([v[0], *v[4:9]])].append(e["id"])
+            now[repr([title[e["id"]], *v[:2], *v[4:9]])].append(e["id"])
+    for i, v in base.items():
+        mine = words[i] & titles
+        if i not in found and v[0] != "arrow" and len(mine) == 1:
+            was[repr([*mine, *v[:2], *v[4:9]])].append(i)
     return found | {i: n for k, ids in was.items() if len(ids) == len(now[k]) for i, n in zip(ids, now[k])}
 
 
