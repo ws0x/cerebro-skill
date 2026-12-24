@@ -1,6 +1,21 @@
 """Layout check: python -X utf8 check.py file.excalidraw ... (goal: PROBLEMS: 0). Lines with ~ are hints."""
-import json,glob,sys
+import json,math,sys
 bad=0
+def hits(x1,y1,x2,y2,l,t,r,b):
+    """Does this piece of an arrow pass through the box? A slanted line can miss a box its corners surround."""
+    a,z=0,1
+    for p,q in((x1-x2,x1-l),(x2-x1,r-x1),(y1-y2,y1-t),(y2-y1,b-y1)):
+        if p==0:
+            if q<=0: return False
+        elif p<0: a=max(a,q/p)
+        else: z=min(z,q/p)
+    return a<z and l<r and t<b
+def cross(p,q,r,s):
+    """Where two pieces cross, away from their ends, or None."""
+    a,b,c,d=q[0]-p[0],q[1]-p[1],s[0]-r[0],s[1]-r[1];n=a*d-b*c;m,k=math.hypot(a,b),math.hypot(c,d)
+    if abs(n)<1e-6*m*k or not n: return None
+    t=((r[0]-p[0])*d-(r[1]-p[1])*c)/n;u=((r[0]-p[0])*b-(r[1]-p[1])*a)/n
+    return (p[0]+t*a,p[1]+t*b) if 1/m<t<1-1/m and 1/k<u<1-1/k else None
 for f in sys.argv[1:]:
     E=json.load(open(f,encoding="utf8"))["elements"];n=0
     ids={e["id"] for e in E};assert len(ids)==len(E)
@@ -20,9 +35,9 @@ for f in sys.argv[1:]:
         P=[(a["x"]+x,a["y"]+y) for x,y in a["points"]]
         for (x1,y1),(x2,y2) in zip(P,P[1:]):
             for c in cards:
-                if max(x1,x2)>c["x"]+2 and min(x1,x2)<c["x"]+c["width"]-2 and max(y1,y2)>c["y"]+2 and min(y1,y2)<c["y"]+c["height"]-2: p("arrow",ends(a),"crosses card",name(c))
+                if hits(x1,y1,x2,y2,c["x"]+2,c["y"]+2,c["x"]+c["width"]-2,c["y"]+c["height"]-2): p("arrow",ends(a),"crosses card",name(c))
             for t in T:
-                if max(x1,x2)>t["x"] and min(x1,x2)<t["x"]+t["width"] and max(y1,y2)>t["y"]+3 and min(y1,y2)<t["y"]+t["height"]-3: p("arrow",ends(a),"crosses text",where(t))
+                if hits(x1,y1,x2,y2,t["x"],t["y"]+3,t["x"]+t["width"],t["y"]+t["height"]-3): p("arrow",ends(a),"crosses text",where(t))
         for k in("startBinding","endBinding"):
             if a[k]: assert a[k]["elementId"] in ids
     for i,t in enumerate(T):
@@ -57,6 +72,5 @@ for f in sys.argv[1:]:
         for j,s,t in G[m+1:]:
             if i==j: continue
             if abs(q[1]-r[1])<1 and abs(s[1]-t[1])<1 and abs(q[1]-s[1])<4 and min(max(q[0],r[0]),max(s[0],t[0]))-max(min(q[0],r[0]),min(s[0],t[0]))>6: p("arrows share a line")
-            for (u,v),(k,l) in (((q,r),(s,t)),((s,t),(q,r))):
-                if abs(u[1]-v[1])<1 and abs(k[0]-l[0])<1 and min(u[0],v[0])+1<k[0]<max(u[0],v[0])-1 and min(k[1],l[1])+1<u[1]<max(k[1],l[1])-1: p("arrows cross at",round(k[0]),round(u[1]))
+            if at:=cross(q,r,s,t): p("arrows cross at",round(at[0]),round(at[1]))
 print("PROBLEMS:",bad)

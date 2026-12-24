@@ -118,19 +118,21 @@ The code and number are the label. The project name and purpose say what it is. 
 
 ## Why you can trust a box
 
-- **Proof for every card.** A small file beside your diagrams says which file or check each card came from. Without it, the diagram isn't saved.
+- **Proof for every card and arrow.** A small file beside your diagrams says which file, or which dated check, each one came from. A missing file, a line that doesn't exist or a vague reason stops the save.
+- **The right copy.** Before drawing, it compares your folder with the server and warns you when it is behind or was replaced by another project.
 - **Dashed means not certain.** Missing, planned or unconfirmed parts are never drawn as solid.
 - **Checked twice.** A script looks for crossing arrows and text that doesn't fit. Then Claude looks at the picture.
+- **Updates stay small.** The script behind each drawing is kept, so an update changes only what is no longer true. Changed comments and blank lines don't count as changes in most languages.
 - **Your edits are safe.** If you changed a diagram by hand, Cerebro asks before replacing it. Old versions go to `_Archive`.
 
-It can still be wrong. For a decision that matters, open the proof and check it.
+It can still be wrong. The script sees that a file exists, not that it proves the box: Claude judges that. For a decision that matters, open the proof and check it.
 
 ## What it never does
 
 - Change your project, its hosting or its accounts
 - Open files that hold passwords or keys
 - Attack or load-test a live system
-- Save a diagram that contains an email address or a key it recognises
+- Save a diagram with an email address, phone number, licence key or password-like token it recognises, or the full name of someone in the project's Git history. It can't recognise other people's names
 
 ## If something goes wrong
 

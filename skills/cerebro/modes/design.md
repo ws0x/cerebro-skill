@@ -29,6 +29,6 @@ Do the rough numbers from [numbers.md](../reference/numbers.md) first. If a numb
 - "How to get there": 3 to 6 steps, each safe to stop after.
 - A yellow card: the measurement that would change the choice.
 
-**Proof** for a planned card says why it is there: `- Outbox table => planned: a failed email must not lose a quote`. An assumed number starts with `assumed:`. Below the cards add `## Decision` with the choice, the options you closed, and the open assumptions.
+**Proof** for a planned card says why it is there: `- Outbox table => planned: a failed email must not lose a quote`. An assumed number starts with `assumed:`. A weakness in red may stay solid: it is an argument, not a part. Two options with the same part need two titles, such as "Request waits (B)". Below the cards add `## Decision` with the choice, the options you closed, and the open assumptions.
 
 **After they choose,** update the same diagram: the choice in the subtitle, the others as one line each. Offer a decision record in the project's own format, or `docs/adr/NNNN-title.md` with context, decision, consequences and rejected options. Write it only on a yes. Building is a separate request.

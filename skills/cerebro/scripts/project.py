@@ -8,10 +8,45 @@ python -I project.py rename "New Name"                 changes the name here and
 import os
 import pathlib
 import sys
+import tempfile
+import time
 
 sys.dont_write_bytecode = True
 sys.path.insert(0, str(pathlib.Path(__file__).resolve().parent))
 import shared as s  # noqa: E402
+
+
+
+def freshness(root):
+    """Is this copy the project people work on today? Asks the remote, and leaves this copy untouched."""
+    url = s.git("remote", "get-url", "origin", cwd=root)
+    mine = s.git("rev-list", "HEAD", cwd=root).split()
+    if not mine:
+        return "no commits, so nothing shows how old this is"
+    days = int((time.time() - int(s.git("log", "-1", "--format=%ct", cwd=root) or time.time())) / 86400)
+    age = f" Its last commit is {days} days old." if days > 90 else ""
+    if not url:
+        return "not on a server, so there is no newer copy to compare with." + age
+    head = s.git("ls-remote", "origin", "HEAD", cwd=root, timeout=12).split()
+    if not head:
+        return "NOT COMPARED: the server gave no answer, so this copy may be old." + age
+    if head[0] == mine[0]:
+        return "same as the server"
+    theirs = s.git("rev-list", head[0], cwd=root).split()
+    if not theirs:  # commits this copy never fetched: read only their history, in a temporary place
+        with tempfile.TemporaryDirectory(ignore_cleanup_errors=True) as t:
+            s.git("init", "-q", "--bare", t)
+            s.git("fetch", "-q", "--no-tags", "--filter=tree:0", url if "://" in url or "@" in url else str((root / url).resolve()), "HEAD:refs/heads/x", cwd=t, timeout=40)
+            theirs = s.git("rev-list", "refs/heads/x", cwd=t).split()
+    if not theirs:
+        return "NOT COMPARED: the server has commits this copy doesn't, and they could not be read." + age
+    if not set(theirs) & set(mine):
+        if s.git("rev-parse", "--is-shallow-repository", cwd=root) == "true":
+            return "NOT COMPARED: this copy holds only part of the history." + age
+        return "ASK FIRST: the server now holds a different project with no shared history. This copy may be abandoned." + age
+    newer = len(set(theirs) - set(mine))
+    return (f"BEHIND: the server's main branch has {newer} commits this copy doesn't." if newer else "has everything on the server's main branch") + age
+
 
 s.need_folder()
 root, repo = s.here()
@@ -62,6 +97,7 @@ elif len(sys.argv) > 1:
     sys.exit(__doc__)
 
 print("Folder:  ", root)
+print("Copy:    ", freshness(root))
 print("Kit:     ", s.KIT if (s.KIT / "kit.py").is_file() else f"MISSING at {s.KIT}. Install the skill again")
 print("Diagrams:", s.DIAGRAMS)
 if not code:
@@ -72,10 +108,11 @@ print(f"Code:     {code} ({note['name']})")
 print(f"Next:     {code}-{s.next_number(code, note):02d}")
 there = {s.FILE.match(f.name).group(2): f.name for f in s.files(code)}
 for n, d in sorted(note["diagrams"].items()):
-    print(f"  {there.pop(n, d['name'] + '  (file is gone)')} | {d['mode']} | {d['date']} | commit {d['commit'][:7] or 'none'} | {s.outdated(root, d)}")
+    proof = s.NOTES / f"{code} proof" / f"{code}-{n}.md"
+    print(f"  {there.pop(n, d['name'] + '  (file is gone)')} | {d['mode']} | {d['date']} | commit {d['commit'][:7] or 'none'} | {s.outdated(root, d, proof.read_text(encoding="utf-8") if proof.is_file() else "")}")
 for name in there.values():
     print(f"  {name} | not recorded in the notes")
 if note["diagrams"]:
-    print("Proof:   ", s.NOTES / f"{code} proof")
+    print("Proof and drawing scripts:", s.NOTES / f"{code} proof")
 if (s.NOTES / f"{code} findings.json").is_file():
     print("Findings: run findings.py to see them")

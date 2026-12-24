@@ -4,6 +4,7 @@ C={"blue":("#4a9eed","#a5d8ff","#1d4ed8","#dbe4ff"),"purple":("#8b5cf6","#d0bfff
 "orange":("#f59e0b","#ffd8a8","#b45309","#fff3bf"),"yellow":("#f59e0b","#fff3bf","#b45309","#fff9db"),
 "green":("#22c55e","#c3fae8","#15803d","#d3f9d8"),"red":("#ef4444","#ffc9c9","#b91c1c","#ffe3e3"),
 "grey":("#495057","#e9ecef","#495057","#f1f3f5")}
+__all__=["C","tw","wrap","D","icon","K","mid","bot","right"]
 def tw(s,f): return max(sum(W.get(c,60) for c in l) for l in s.split("\n"))*f/100
 def wrap(s,f,w,lists=True):
     out=[]

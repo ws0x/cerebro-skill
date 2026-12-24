@@ -9,7 +9,7 @@ Makes real `.excalidraw` files in a hand-drawn, coloured style. Plain Python, no
 ## Use
 
 ```python
-import sys; sys.path.insert(0, r"KIT")
+import sys; sys.path.insert(0, r"KIT")              # not needed when scripts/draw.py runs it
 from kit import *
 d = D(1)                                            # any seed number
 d.head("server", "blue", "Title", "Grey subtitle", [("green", "Label", "Value")])

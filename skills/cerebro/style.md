@@ -5,8 +5,7 @@ The look is hand-drawn, coloured and calm. The kit already sets the font, line a
 ## Start from this
 
 ```python
-import sys; sys.path.insert(0, r"KIT")          # the kit path project.py printed
-from kit import *
+from kit import *                                # nothing else but math. draw.py finds the kit
 d = D(5)                                         # any seed
 d.head("lock", "blue", "ABC-05: Project Name, login journey", "One grey sentence with the main idea.",
        [("blue", "Fact", "Value"), ("red", "Fact", "Value")])
@@ -23,6 +22,7 @@ d.save("ABC-05.excalidraw")
 - The page is 1560 wide. `zrow` is a titled zone with a row of equal cards. Its arrow colour is `None` when the cards aren't steps.
 - For a free layout place cards with `d.card(x, y, w, K(...), h)`, then draw the zone behind them: `at = len(d.e)` before the cards, `d.zone(x, y, w, h, colour, title, at, icon)` after.
 - `d.link(a, b, colour, "label", at)` joins two cards with a straight arrow. `at` is its x, or its y when they are side by side. For bends use `d.arrow([(x, y), ...], colour, a["id"], b["id"])` and stop 4 px before a card.
+- `d.link(..., dash=True)` and `d.arrow(..., dash=True)` draw a connection that is planned or not confirmed. Give every `d.arrow` between cards both ids, or its proof can't be checked.
 - `K(..., gap=True)` is dashed: missing, planned, switched off or not confirmed. Say which in the card.
 - Missing icon? Take the closest one. Changes inside the kit are lost at the next update.
 

@@ -1,4 +1,5 @@
 """Where things live, and the project notes. The notes sit beside the diagrams so a skill update can't wipe them."""
+import hashlib
 import json
 import os
 import pathlib
@@ -34,12 +35,18 @@ NOTES, ARCHIVE = (DIAGRAMS / "_Cerebro", DIAGRAMS / "_Archive") if DIAGRAMS else
 FILE = re.compile(r"([A-Z]{3})-(\d{2,})\b.*\.excalidraw$")
 
 
-def git(*args, cwd=None):
+def git_bytes(*args, cwd=None, timeout=20):
+    """Git's answer, or nothing when it fails. It never stops to ask for a password."""
+    quiet = {"GIT_TERMINAL_PROMPT": "0", "GCM_INTERACTIVE": "never", "GIT_SSH_COMMAND": os.environ.get("GIT_SSH_COMMAND", "ssh -o BatchMode=yes")}
     try:
-        r = subprocess.run(["git", *args], capture_output=True, text=True, encoding="utf-8", errors="replace", cwd=cwd, timeout=20)
+        r = subprocess.run(["git", *args], capture_output=True, stdin=subprocess.DEVNULL, cwd=cwd, timeout=timeout, env=os.environ | quiet)
     except (OSError, subprocess.TimeoutExpired):
-        return ""
-    return r.stdout.strip() if r.returncode == 0 else ""
+        return b""
+    return r.stdout if r.returncode == 0 else b""
+
+
+def git(*args, cwd=None, timeout=20):
+    return git_bytes(*args, cwd=cwd, timeout=timeout).decode("utf-8", "replace").strip()
 
 
 def here(folder="."):
@@ -113,17 +120,173 @@ def next_number(code, note):
     return max(used, default=0) + 1
 
 
-def outdated(root, diagram):
-    """Did a file behind this diagram change since it was drawn? A changed file is a reason to look, not proof of an error."""
+def words(text):
+    """What in a proof line could be a path: `quoted parts` whole, and every word."""
+    quoted = re.findall(r"`([^`]+)`", text)
+    return quoted + re.split(r"[\s,;`]+", re.sub(r"`[^`]*`", " ", text))
+
+
+def cited(text, root):
+    """The files, folders and mistakes in a proof line. A path that is not there, or a line past the end, is a mistake."""
+    files, folders, wrong = [], [], []
+    for word in words(text):
+        m = re.fullmatch(r"(.+?)(?::(\d+)(?:-(\d+))?)?", word.strip().rstrip(".:"))
+        if not m or "://" in word or word.startswith("/"):
+            continue
+        tries = [m.group(1), m.group(1).strip("()[]"), m.group(1).lstrip("([")]
+        if tries[1].startswith("/") or ".." in tries[1].split("/"):
+            continue
+        inside = "/" in m.group(1).strip("/") or m.group(1).endswith("/")
+        for path in tries:
+            here = root / path
+            if here.is_file() and (inside or re.search(r"[.A-Z]", path)):
+                files.append(path)
+                said = [int(n) for n in m.groups()[1:] if n]
+                if after := re.search(re.escape(path) + r"`?\s+lines?\s+(\d+(?:(?:\s*(?:,|-|to|and)\s*)+\d+)*)", text):
+                    said += map(int, re.findall(r"\d+", after.group(1)))
+                if said and max(said) > here.read_bytes().count(b"\n") + 1:
+                    wrong.append(f"{path} has no line {max(said)}")
+                break
+            if inside and here.is_dir():
+                folders.append(path.rstrip("/") + "/")
+                break
+        else:
+            path = tries[1]
+            host = "." in path.split("/")[0].strip(".")  # example.com/page.html is an address
+            if inside and not host and (re.search(r"\.[a-zA-Z]\w{0,8}$", path) or re.fullmatch(r"[\w@.()\[\]+-]+(/[\w@.()\[\]+-]+)*/", path)):
+                wrong.append(f"no file or folder {path}")
+    return files, folders, wrong
+
+
+DATE = re.compile(r"\b\d{4}-\d\d-\d\d\b|\b\d{1,2} (?:Jan|Feb|Mar|Apr|May|Jun|Jul|Aug|Sep|Oct|Nov|Dec)[a-z]*\b(?: \d{4})?")
+OPEN = re.compile(r"(planned|assumed|not confirmed)\s*:\s*", re.I)  # not a fact yet, so it is drawn dashed
+
+
+def weak(proof, root, others=()):
+    """Why this line proves nothing, or None. It can only judge the form: whether the file shows it is for a reader."""
+    files, folders, wrong = cited(proof, root)
+    if m := re.match(r"removed\s*:", proof, re.I):
+        gone = [w for w in words(proof[m.end():]) if "/" in w or "." in w]
+        return None if any(git("log", "-1", "--format=%h", "--", w, cwd=root) for w in gone) else "'removed:' needs a file that Git remembers"
+    if wrong:
+        return "; ".join(wrong)
+    if m := OPEN.match(proof):
+        return None if len(proof[m.end():].split()) >= 3 else f"'{m.group(1).lower()}:' needs its reason"
+    if files or folders:
+        return None
+    if proof.lower().startswith("same as "):
+        return None if any(re.match(re.escape(t) + r"(?!\w)", flat(proof)[8:]) for t in others) else "it points to a card without its own proof"
+    if any((n := notes().get(c)) and d in n["diagrams"] for c, d in re.findall(r"\b([A-Z]{3})-(\d{2,})\b", proof)):
+        return None
+    if DATE.search(proof):
+        rest = DATE.sub(" ", proof)
+        return None if re.match(r"from you\s*:", proof, re.I) or len(re.findall(r"\w+", rest)) >= 4 else "say what you checked, not only when"
+    return "name a file of this project, or what you checked and the day"
+
+
+COMMENT = {"//": {".ts", ".tsx", ".js", ".jsx", ".mjs", ".cjs", ".mts", ".cts", ".go", ".rs", ".java", ".kt", ".cs", ".swift", ".dart", ".c", ".cpp", ".jsonc"}, "#": {".py", ".rb", ".sh", ".yml", ".yaml", ".toml"}, "--": {".sql"}}
+ORDER = re.compile(r"#!|//go:|// ?@ts|# ?(type|syntax|-\*-)")  # comments that change what the code does
+
+
+def meaning(name, data):
+    """A fingerprint that ignores blank lines, line ends and lines that are only a comment. When unsure it counts the line."""
+    kind = pathlib.PurePosixPath(name).suffix.lower()
+    mark = next((m for m, kinds in COMMENT.items() if kind in kinds), None)
+    try:
+        text = data.decode("utf-8")
+    except UnicodeDecodeError:
+        mark = None
+    if not mark:
+        return hashlib.sha256(data.replace(b"\r\n", b"\n")).hexdigest()[:16]
+    quote = {"//": "`", "#": '"""'}.get(mark)
+    keep, block, quoted = [], False, False
+    for line in text.splitlines():
+        bare = line.strip()
+        if block or not quoted and mark != "#" and bare.startswith("/*"):
+            head, end, tail = (bare if block else bare[2:]).partition("*/")
+            block = not end
+            if not tail.strip():
+                continue
+        elif not quoted and (not bare or bare.startswith(mark) and not ORDER.match(bare)):
+            continue
+        if quote and line.count(quote) % 2 or quote == '"""' and line.count("'''") % 2:
+            quoted = not quoted
+        keep.append(line if quoted or mark == "#" else bare)
+    return hashlib.sha256("\n".join(keep).encode()).hexdigest()[:16]
+
+
+def listing(root, folders, beside):
+    """The project's files under these folders, and directly in the ones that only hold a named file."""
+    if not folders and not beside:
+        return []
+    names = git("-c", "core.quotepath=false", "ls-files", "--cached", "--others", "--exclude-standard", cwd=root).splitlines()
+    return sorted({n for n in names if (root / n).is_file() and near(n, folders, beside)})
+
+
+def near(name, folders, beside):
+    return name.startswith(tuple(folders)) or str(pathlib.PurePosixPath(name).parent) in beside
+
+
+NOISE = re.compile(r"(^|/)(tests?|__tests__|e2e|__mocks__|fixtures)/|[._-](test|spec|stories|snap)\.|\.(png|jpe?g|svg|webp|md|lock|log)$|(^|/)\.")
+
+
+def sources(root, proof_text):
+    """What a diagram rests on, kept so a later run can see what moved."""
+    files, folders = set(), set()
+    for proof in read_proof(proof_text).values():
+        f, d, _ = cited(proof, root)
+        files.update(f)
+        folders.update(d)
+    beside = sorted({str(pathlib.PurePosixPath(f).parent) for f in files} - {"."})
+    return {"sources": sorted(files), "marks": {f: meaning(f, (root / f).read_bytes()) for f in sorted(files)}, "folders": sorted(folders), "beside": beside, "seen": listing(root, sorted(folders), beside)}
+
+
+def outdated(root, diagram, proof_text=""):
+    """Did something behind this diagram change since it was drawn? A reason to look, not proof of an error."""
     if diagram.get("mode") == "change":
         return "a snapshot of one change"
-    sources, commit = diagram.get("sources") or [], diagram.get("commit")
-    if not sources or not commit or not git("rev-parse", "--verify", "--quiet", commit + "^{commit}", cwd=root):
+    files, marks, commit = diagram.get("sources") or [], diagram.get("marks"), diagram.get("commit")
+    if marks is None:  # drawn by an older Cerebro: ask Git what the files looked like
+        if not commit or not git("rev-parse", "--verify", "--quiet", commit + "^{commit}", cwd=root):
+            return "can't tell if it is current"
+        then = set(git("-c", "core.quotepath=false", "ls-tree", "-r", "--name-only", commit, cwd=root).splitlines())
+        was = sources(root, proof_text)
+        files = sorted(set(files) | then & set(was["sources"]))
+        if not files:
+            return "can't tell if it is current"
+        maybe = git("-c", "core.quotepath=false", "diff", "--name-only", "--relative", commit, "--", *files, cwd=root).splitlines()
+        marks = {f: meaning(f, git_bytes("show", f"{commit}:{f}", cwd=root)) for f in maybe}
+        diagram = diagram | {"folders": was["folders"], "beside": was["beside"], "seen": [n for n in then if near(n, tuple(was["folders"]), was["beside"])]}
+    if not files and not diagram.get("folders"):
         return "can't tell if it is current"
-    changed = git("-c", "core.quotepath=false", "diff", "--name-only", "--relative", commit, "--", *sources, cwd=root).splitlines()
-    if not changed:
-        return "its files are unchanged"
-    return f"LOOK AGAIN: {len(changed)} of {len(sources)} files changed: " + ", ".join(changed[:4]) + (" ..." if len(changed) > 4 else "")
+    changed = [f + ("" if (root / f).is_file() else " (gone)") for f, m in marks.items() if not (root / f).is_file() or meaning(f, (root / f).read_bytes()) != m]
+    folders, beside, seen = diagram.get("folders") or [], diagram.get("beside") or [], set(diagram.get("seen") or [])
+    kinds = {pathlib.PurePosixPath(f).suffix for f in files}
+    new = [n for n in listing(root, folders, beside) if n not in seen and not NOISE.search(n)]
+    drawn = [n for n in new if folders and n.startswith(tuple(folders))]
+    lost = [n for n in sorted(seen) if folders and n.startswith(tuple(folders)) and not (root / n).is_file() and n not in marks and not NOISE.search(n)]
+    some = lambda names: ", ".join(names[:4]) + (" ..." if len(names) > 4 else "")  # noqa: E731
+    look = [f"{len(changed)} of {len(files)} files changed: {some(changed)}"] if changed else []
+    look += [f"new in a folder it shows: {some(drawn)}"] if drawn else []
+    look += [f"gone from a folder it shows: {some(lost)}"] if lost else []
+    if look:
+        return "LOOK AGAIN: " + "; ".join(look)
+    aside = [n for n in new if n not in drawn and pathlib.PurePosixPath(n).suffix in kinds]
+    return "its files are unchanged" + (f", but new beside them: {some(aside)}" if aside else "")
+
+
+def flat(text):
+    return re.sub(r"\s+", " ", text).strip().lower()
+
+
+def read_proof(text):
+    """Lines like: - Card title => app/page.tsx:12    and for arrows: - One card -> Next card => app/page.tsx"""
+    out = {}
+    for line in text.split("\n## ")[0].splitlines():
+        if "=>" in line:
+            title, _, proof = line.lstrip("-* ").partition("=>")
+            out[flat(title)] = proof.strip()
+    return out
 
 
 def shape(path):
@@ -143,12 +306,25 @@ def edits(old, new):
 
 
 PRIVATE = {
-    "an email address": r"[\w.+-]+@[\w-]+\.[a-z]{2,}",
+    "an email address": r"[\w.+-]+@[\w-]+\.[A-Za-z]{2,}",
+    "a phone number": r"(?<![\w.])\+\d(?:[ ().-]{0,2}\d){8,14}(?!\d)|(?<![\w.-])0\d{9,10}(?![\w-])",
     "an IP address": r"(?<![\d.])(?!127\.0\.0\.1|0\.0\.0\.0)(?:25[0-5]|2[0-4]\d|1?\d?\d)(?:\.(?:25[0-5]|2[0-4]\d|1?\d?\d)){3}(?![\d.])",
-    "a key or token": r"\b(?:sk|pk|rk)[-_][\w-]{16,}|\bgh[pousr]_\w{20,}|\bgithub_pat_\w{20,}|\bxox[abprs]-[\w-]{10,}|\bAKIA[A-Z0-9]{16}|\bAIza[\w-]{30,}|\beyJ[\w-]{10,}\.[\w-]{10,}|-----BEGIN",
+    "a key or token": r"\b(?:sk|pk|rk)[-_][\w-]{16,}|\bgh[pousr]_\w{20,}|\bgithub_pat_\w{20,}|\bxox[abprs]-[\w-]{10,}|\bAKIA[A-Z0-9]{16}|\bAIza[\w-]{30,}|\beyJ[\w-]{10,}\.[\w-]{10,}|-----BEGIN"
+                      r"|(?<![\w/.-])(?=[A-Za-z0-9]*[a-z])(?=[A-Za-z0-9]*[A-Z])(?=[A-Za-z0-9]*\d)[A-Za-z0-9]{24,}(?![\w/.-])",
+    "a licence key or card number": r"(?<![\w-])(?=[A-Z0-9-]*\d)(?:(?:[A-Z0-9]{5}-){3,}[A-Z0-9]{5}|(?:[A-Z0-9]{4}-){3,}[A-Z0-9]{4})(?![\w-])",
     "a login inside an address": r"\w+://[^/\s:@]+:[^/\s@]+@",
 }
+NEVER = ("a key or token", "a licence key or card number", "a login inside an address")
 
 
-def private(text):
-    return [f"{what}: {m.group()[:4]}..." for what, rx in PRIVATE.items() for m in re.finditer(rx, text)]
+def people(root, project=""):
+    """Full names from the project's Git history. Other people's names can't be recognised by a script."""
+    names = {n.strip() for n in git("log", "--all", "-n", "5000", "--format=%an%n%cn", cwd=root).splitlines()}
+    return {n for n in names if len(n.split()) > 1 and "[" not in n and flat(n) not in flat(project)}
+
+
+def private(text, names=(), allow=()):
+    """What should not be in a shared drawing. `allow` holds exact texts the user agreed to. Keys are never agreed to."""
+    hits = [(what, m.group()) for what, rx in PRIVATE.items() for m in re.finditer(rx, text)]
+    hits += [("the name of someone who worked on it", n) for n in names if re.search(rf"(?<!\w){re.escape(n)}(?!\w)", text, re.I)]
+    return [f"{what}: {hit[:4]}..." for what, hit in dict.fromkeys(hits) if what in NEVER or hit not in allow]

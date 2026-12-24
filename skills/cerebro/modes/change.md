@@ -9,7 +9,7 @@ A small change with no effect on structure, data or a journey needs a sentence, 
 **Pick the view by what changed:** tables → `data`, parts or services → `architecture`, order of steps or errors → `lifecycle`, folders → `structure`. Two kinds at most, in one drawing.
 
 **Draw one picture that holds before and after**
-- Tag cards with `k=`: `new`, `changed`, `removed`. Removed ones are dashed. Colours keep their usual meaning.
+- Tag cards with `k=`: `new`, `changed`, `removed`. Removed ones are dashed, with the proof `removed: path`. Colours keep their usual meaning.
 - Only what changed and its direct neighbours, untagged. Nothing further away.
 - For a changed table, request or message: a table with field, before, after.
 - A yellow card for the order of release, when an old app or a second service still uses the old form.
