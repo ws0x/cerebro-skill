@@ -21,9 +21,10 @@ d.save("ABC-05.excalidraw")
 
 - The page is 1560 wide. `zrow` is a titled zone with a row of equal cards. Its arrow colour is `None` when the cards aren't steps.
 - Steps that can fail: `d.gates` puts a red card under each step, as in the kit's README.
+- People taking turns: `d.lanes`. One question with several outcomes: `d.tree`. Time: `d.bars`.
 - For a free layout place cards with `d.card(x, y, w, K(...), h)`, then draw the zone behind them: `at = len(d.e)` before the cards, `d.zone(x, y, w, h, colour, title, at, icon)` after.
-- `d.link(a, b, colour, "label", at)` joins two cards with a straight arrow. `at` is its x, or its y when they are side by side. For bends use `d.arrow([(x, y), ...], colour, a["id"], b["id"])` and stop 4 px before a card.
-- `d.link(..., dash=True)` and `d.arrow(..., dash=True)` draw a connection that is planned or not confirmed. So do `d.zrow(..., dash=True)`, and `d.lanes(..., dash=True)` for the arrows from or to a dashed card. Give every `d.arrow` between cards both ids, or its proof can't be checked.
+- `d.link(a, b, colour, "label")` joins two cards, straight or with a bend. Does it cross something? `d.route` lets you choose the sides and the way. Use `d.arrow([(x, y), ...], colour, a["id"], b["id"])` only when neither fits, and stop 4 px before a card.
+- `dash=True` on `d.link`, `d.route` or `d.arrow` draws a connection that is planned or not confirmed. So do `d.zrow(..., dash=True)`, and `d.lanes(..., dash=True)` for the arrows from or to a dashed card. Give every `d.arrow` between cards both ids, or its proof can't be checked.
 - `K(..., gap=True)` is dashed: missing, planned, switched off or not confirmed. Say which in the card.
 - Missing icon? Take the closest one. Changes inside the kit are lost at the next update.
 
@@ -31,12 +32,7 @@ d.save("ABC-05.excalidraw")
 
 blue = people and clients, purple = logic, green = data and files, orange = outside services, yellow = decisions and deployment, red = errors and risks, grey = notes. In a journey, green may also mean "it is good again".
 
-`audit` and `security` judge, so their colours do too: red = fix now, orange = plan it, grey = small or a neutral part, green = solid. End those with this key instead of `d.key`:
-
-```python
-for x, c, t in [(0, "red", "Fix now"), (150, "orange", "Plan it"), (300, "grey", "Small, or just a part"), (530, "green", "Solid")]:
-    d.rect(x, y + 30, 30, 20, C[c][0], C[c][1]); d.text(x + 38, y + 30, t, 15, "#757575")
-```
+`audit` and `security` judge, so their colours do too: red = fix now, orange = plan it, grey = small or a neutral part, green = solid. End those with `d.key(y, judge=True)`.
 
 ## Words
 

@@ -23,7 +23,7 @@ Read [debt.md](../reference/debt.md), and the part of [systems.md](../reference/
 - A green row for what is solid. People need to know what to leave alone.
 - A table with finding, evidence and the best argument against it.
 
-Colours mean the level here: use the judgement key from style.md.
+Colours mean the level here: use `d.key(y, judge=True)`.
 
 In the report, say which finding deserves a `design` and which is just a fix.
 

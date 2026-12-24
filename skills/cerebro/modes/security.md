@@ -10,7 +10,7 @@
 - Zones as trust borders: anyone, signed in, admin, server only, outside services.
 - A yellow check on every border an arrow crosses. No check found: a red card.
 - A table: way in, who may use it, what checks it, where in the code.
-- What is well protected, in green. Colours mean judgement here: use the judgement key from style.md.
+- What is well protected, in green. Colours mean judgement here: use `d.key(y, judge=True)`.
 
 **The drawing sits in a shared drive.** It names a gap in general words: "one endpoint lacks an owner check". Which one, and how it is abused, goes only in the reply, worst first. The proof file follows the same rule. If a real key is exposed, say so at the top of the reply and advise replacing it. Never copy it.
 

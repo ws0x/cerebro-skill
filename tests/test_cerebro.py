@@ -94,7 +94,7 @@ def layout(name,make):
 two=[("A","blue","person"),("B","purple","server")]
 o=layout("lanes",lambda d:d.lanes(0,two,[dict(l=0,c=0,card=k.K("blue","doc","Up","x",k="1"),to=[1]),dict(l=1,c=0,card=k.K("purple","doc","Down","x",k="2"))],3));ok("lane arrows miss the number tags","PROBLEMS: 0" in o,o)
 def tagged(d):
-    a,y=d.zrow(0,"blue","Top",[k.K("blue","doc","Up","x")]);b,_=d.zrow(y+56,"purple","Low",[k.K("purple","doc","Down","x",k="9")]);d.link(a[0],b[0])
+    a,y=d.zrow(0,"blue","Top",[k.K("blue","doc","Up","x")]);d.link(a[0],d.card(400,y+110,760,k.K("purple","doc","Down","x",k="9"),tag=None))
 o=layout("tag",tagged);ok("the checker names arrow and card","arrow Up -> Down crosses text '9' on card 'Down'" in o,o)
 def loose(d): at=len(d.e);d.text(1500,80,"a note that runs out",16);d.zone(0,0,1560,200,"blue","Zone",at)
 o=layout("loose",loose);ok("text that leaves its zone is seen","text leaves its zone" in o,o)
