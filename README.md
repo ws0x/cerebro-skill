@@ -41,7 +41,7 @@ The drawing engine is included. There are no packages to install and no accounts
 | Edge, Chrome or Chromium | For the preview Claude checks before saving. Without one, diagrams are still made |
 | Node.js | Only for the install command above |
 
-Tested on Windows. The scripts also pass their tests on Ubuntu, but the preview hasn't been tried there. macOS is untested.
+The scripts and the preview are tested on Windows, macOS and Ubuntu. Real projects have been drawn on Windows only so far.
 </details>
 
 <details>
