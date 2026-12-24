@@ -12,10 +12,14 @@ Measure the live system only as a normal visitor would, a few times. A load test
 
 **Draw**
 - A timeline from the click to the useful answer: a bar per step, on one scale, waiting apart from working. Steps that run at the same time lie under each other.
-- The three longest in red, each with its cause from the code: a query in a loop, calls one after another, a big image, a cold start.
+- The longest up to three, each with its cause from the code: a query in a loop, calls one after another, a big image, a cold start. Red only when it misses a target or people wait for it, else purple.
 - A table: step, time, share of the total, source.
 - The first fix, with what it can save at most. A step that takes 5% can't save more than 5%.
 
 `d.bars` draws them to scale. A bar is not a card, so its proof line is `- Bar: Search query => ...`, with the day. Another line from the same runs can say `same as Bar: Search query`.
+
+**"What does it cost?"** Same way, with money: the bill or the price list, dated, divided by something people know, such as one order or one user a month. Parts that grow with use apart from parts that don't. Name the part that hurts first at ten times the use.
+
+**Games, video, devices:** the target is a budget for each round: 16 ms a frame for 60 a second, or the time between two samples. Draw the bars of one round against that limit, and the worst round, not the middle one.
 
 **Easy to get wrong:** the average hiding slow users, a fast laptop standing in for a phone, time on your own network, a slow step that nobody waits for.

@@ -54,7 +54,8 @@ How the code should be divided is `structure` too: it draws today, target and th
 - **`all`:** every Understand mode with something real to show, except `change` and `impact`. A small tool may deserve one diagram.
 - **`list`:** show what the script printed as a short table, and stop.
 - **`refresh`:** take the diagrams marked LOOK AGAIN or "new beside them" and read what changed. Redraw one only if a card or arrow is wrong or missing, and confirm the rest with `project.py right NN`. For a plan, look for each planned card in the new code: built becomes solid with its file, built differently is redrawn and reported, not built stays dashed.
-- **Plain words:** match the question. "How does login work" is `lifecycle`, "is this well built" is `audit`, "should we add a queue" is `design`, "I have an idea for an app" is `blueprint`. Between two: people and approvals is `business`, one request is `lifecycle`.
+- **Plain words:** match the question, not the topic. "How does login work" is `lifecycle`, "is this well built" is `audit`, "should we add a queue" is `design`. Between two, or an unusual project? [scenarios](reference/scenarios.md) maps 50 of them.
+- **A reader is named,** such as a new colleague, a client or the board: draw for that person, in their words.
 - **A small question** with a short answer gets the short answer. Offer the diagram.
 - **A diagram for this question exists:** update it under its own number. Copy its `ABC-NN.py` and `ABC-NN.md` from the proof folder to `TEMP`, read both, and change only what is no longer true, so the layout stays. Line numbers move: `proof.py TEMP/ABC-NN.md --move` corrects them.
 

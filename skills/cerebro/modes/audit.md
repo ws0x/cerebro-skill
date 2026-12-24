@@ -17,9 +17,9 @@ Read [debt.md](../reference/debt.md), and the part of [systems.md](../reference/
 4. **Fix.** The smallest step that removes it, what it costs, and whether it can be undone.
 5. **Save:** `python -I "SKILL/scripts/findings.py" add audit.json`. Its first lines show the format. Accepted findings stay accepted. Later: `accept ID "why"` after the user said so, `fixed ID "src/a.ts:40 checks it now"` when you saw the line.
 
-**Draw** one diagram, 3 to 8 findings:
+**Draw** one diagram, up to 8 findings. Only one or two? Tell them in the reply and offer the drawing.
 - First a map: the 4 to 7 parts the findings touch, in the order work passes through them, with the finding's number on the weak ones. Without it this is only a list.
-- A row per level, "fix now" first. Each card: what happens to the user or the team, and the first step.
+- A row per level, "fix now" first. The two lower levels, fix while you are there and just note, are both grey. Each card: what happens to the user or the team, and the first step.
 - A green row for what is solid. People need to know what to leave alone.
 - A table with finding, evidence and the best argument against it.
 

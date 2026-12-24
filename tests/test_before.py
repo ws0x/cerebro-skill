@@ -50,4 +50,10 @@ w("src/i.ts",ten);kept_=s.quotes(P,"- Aa => src/i.ts:2, :3, :4");w("src/i.ts","n
 one=s.renumber("- Aa => src/i.ts:3, :4, :20",to);ok("a new citation doesn't pass for a corrected one",one=="- Aa => src/i.ts:4, :5, :20" and s.renumber(one,to)==one,one)
 w("src/h.ts","h()\nh2()\n");c,o=pub("04",A+","+B,"- Aa => src/h.ts\n- Bb => src/h.ts:1");w("src/h.ts","h()\nh3()\n");c,o=run("project.py","right","04");ok("right looks at whole files too",c!=0 and "src/h.ts" in o,o)
 w("src/h.ts","other()\nh2()\n");c,o=run("project.py","right","04","--read-again");ok("right shows what is there now",c==0 and "src/h.ts:1, which now reads: other()" in o,o)
+# --- a pull request is read from a folder of its own, beside the user's
+git("checkout","-qb","pr");w("src/new.ts","export const n=1\n");git("add","-A");git("commit","-qm","pr");git("checkout","-q","-");git("worktree","add","--detach",str(T/"pr"),"pr")
+c,o=run("project.py",cwd=T/"pr");ok("a second worktree is the same project","TST (Big Shop)" in o,o)
+def there(): p=script("TST-09",'d.head("lock","blue",f"TST-{n_}: Big Shop, change n","Sub");d.zrow(0,"blue","Z",[K("blue","code","New","x")])'.replace("{n_}",n_));m=T/"m.md";m.write_text("- New => src/new.ts:1","utf-8");return run("publish.py","TST",n_,"Change N","change",p,m,cwd=T/"pr")
+n_=re.search(r"Next: +TST-(\d+)",o).group(1);c,o=there();ok("proof is read from there",c==0 and not (P/"src/new.ts").exists(),o)
+git("worktree","remove",str(T/"pr"));c,o=run("project.py");ok("and the snapshot stays","a snapshot of one change" in o,o)
 done()

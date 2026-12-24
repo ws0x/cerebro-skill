@@ -147,9 +147,11 @@ def same_folder(a, b):
 
 
 def find(all_notes, root, repo):
-    """By GitHub name first, because worktrees and other computers use other folders."""
+    """By GitHub name first, because worktrees and other computers use other folders. A worktree also belongs to its main folder."""
+    shared = pathlib.Path(git("rev-parse", "--path-format=absolute", "--git-common-dir", cwd=root) or root)
+    folders = [root] + ([shared.parent] if shared.name == ".git" else [])
     for code, n in all_notes.items():
-        if (repo and n.get("repo") == repo) or (not (repo and n.get("repo")) and same_folder(n["folder"], root)):
+        if (repo and n.get("repo") == repo) or (not (repo and n.get("repo")) and any(same_folder(n["folder"], f) for f in folders)):
             return code
     return None
 

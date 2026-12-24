@@ -10,6 +10,13 @@
 - "Keep it running": scheduled jobs, logs, monitoring, backups, the plan when CI is down.
 - An environments table with address, host and protection, dated "checked <day>".
 
-**If asked what breaks when something dies,** draw a failure map instead: for each part, what the user sees, what is lost, who finds out and how, how to recover. Dashed where nobody would notice.
+**If asked what breaks when something dies,** draw a failure map instead: for each part, what the user sees, what is lost, who finds out and how, how to recover. Red, with "nobody is told", where no alert exists. Dashed only when you couldn't find out.
+
+**By type**
+- Mobile app: build, signing, store review, slow release to a part of the users, over-the-air updates, and old versions that stay on phones for years. There is no rollback: draw how a bad version is stopped.
+- Library or package: who may publish, from where, version rules, how a bad version is withdrawn.
+- Device or machine: how it gets an update, what it does without power or network halfway, how one that hangs is saved.
+- Infrastructure as code: plan, who approves, apply, where the state is kept, changes made by hand.
+- No code, or a hosted platform: who changes it live, whether there is a test copy, how to get yesterday's version back.
 
 **Easy to get wrong:** jobs that exist but are switched off, a rollback that covers only half the system, an uptime check that watches the home page and not the part that matters, backups nobody has restored.

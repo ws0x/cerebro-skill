@@ -4,6 +4,15 @@
 
 **Look at:** `git diff --find-renames <base>...<branch>`, the pull request's text, and the callers of everything changed. Read the code: the description is a claim. Compare with the real target branch, fetched today.
 
+**The branch is not the one the user has open?** Never switch theirs. Proof needs the new files on disk, so put them beside it, and run every Cerebro script from that folder:
+
+```bash
+git fetch origin pull/123/head
+git worktree add --detach TEMP/pr FETCH_HEAD
+```
+
+When the diagram is saved, take it away again: `git worktree remove TEMP/pr`.
+
 A small change with no effect on structure, data or a journey needs a sentence, not a diagram.
 
 **Was it designed?** Run `decisions.py`. If this change carries out a decision, open the code for each of its checks and save the answers: `decisions.py check NN result.json`. `done` needs the line that does it. Then draw a small table: decided, in the code, proof. Something `different` can be a better idea: say it, don't judge it.
