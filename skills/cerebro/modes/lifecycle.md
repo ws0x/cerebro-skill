@@ -9,7 +9,7 @@
 **Draw**
 - A row per place: browser or app, on the way, server, result. Number every step.
 - Checks as yellow gates in a row, with a red card under each: the code or status, and the words the user sees. `d.gates` draws this.
-- Login and permission checks as their own gates. None, and anyone may use it: a grey card. None where there should be one: leave it out of the drawing and start your reply with it, as [security](security.md) says.
+- Login and permission checks as their own gates. None, and anyone may use it: a grey card. None where there should be one: one journey shows which address it is, so leave the gap out of the drawing and start your reply with it.
 - What breaks on its own: lost network, timeout, outside service down. Put it under the step where it happens, or in a last row "When something breaks". Say whether the user's work is saved, retried or lost.
 
 **No click?** A timer, a queue or a message can start it too. Then use a row per phase, begin with what sets it off and how often, and leave out the login gate.

@@ -21,7 +21,7 @@ Match what the person will do with the answer. When two fit, draw the first and 
 | May we delete this folder? | `impact` | `structure` shows all folders |
 | How should we split this folder? | `structure`, today and target | `design` is for behaviour, not folders |
 | Do we have enough tests? | `tests` | `audit` names it, without the map |
-| Should we rewrite it? | `audit`, then `design` | a choice without the weak points is a guess |
+| Should we rewrite it, buy one or keep it? | `design` | `audit` alone doesn't choose. Is there none yet? Read for the weak points first |
 | Should we move to another host or database? | `design` | `operations` shows today only |
 | Why does this report show the wrong total? | `data`, where a number comes from | one wrong line is a bug: just find it |
 | Why is the bill so high? | `performance`, what it costs | |
@@ -70,6 +70,6 @@ Match what the person will do with the answer. When two fit, draw the first and 
 ## No diagram
 
 - A fact: which port, which version, where is this function. Answer it.
-- One bug, or "make this work": fix it, or say this needs no Cerebro.
+- An order to change code: fix this, rename that, split this file. That is not Cerebro: do it without. "How should we split it?" is a question, so it is.
 - A number settles it: "3 orders a minute, do we need a queue?" No, and why.
 - A chart of sales or users: another tool.

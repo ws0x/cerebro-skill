@@ -132,7 +132,7 @@ def forgotten(proof, root):
 
 
 RUN = re.compile(r"\b(?:(?:npm|pnpm|yarn|bun) run|composer run(?:-script)?) ([\w@][\w:./@-]*)")  # can only be a command
-ALONE = re.compile(r"(?:^|&&|[;$`])\s*(make|just|task|pnpm|yarn|composer) ([a-z][\w:-]*)(?=\s*(?:$|&&|[;`]))")  # a whole line of its own. "make sense" inside a sentence is English
+ALONE = re.compile(r"(?:^(?:\d+[.)])?|&&|[;$`])\s*(make|just|task|pnpm|yarn|composer) ([a-z][\w:-]*)(?=\s*(?:$|&&|[;`]))")  # a whole line of its own. "make sense" inside a sentence is English
 OWN = {"install", "add", "create", "init", "exec", "test", "start", "ci", "update", "require", "dump-autoload", "dlx", "workspace", "global", "remove", "why", "audit", "outdated", "up", "link", "publish", "node", "dev"}
 
 
@@ -158,10 +158,25 @@ def no_command(elements, root):
 
 GREEN = kit.C["green"][0]
 # where a test begins, and what switches it off (read with the words in quotes taken out)
-BEGIN = re.compile(r"""^\s*(?:(?:x|f)?(?:it|test|describe|context|scenario)\b[\w.]*\s*(?:\(|['"`])|(?:async\s+)?def\s+test|func\s+(?:\([^)]*\)\s*)?Test|func\s+test|(?:public\s+)?function\s+(?:test|it_)|@(?:Parameterized|Repeated)?Test\b|\[(?:Fact|Theory|Test|TestMethod|TestCase)|\#\[(?:[\w\\]+(?:::|\\))?[Tt]est\b|testWidgets?\(|TEST(?:_F|_P)?\(|class\s+\w*Test)""")
+BEGIN = re.compile(r"""^\s*(?:(?:x|f)?(?:it|test|describe|context|scenario)\b(?!\.(?:setTimeout|slow|info|step|use|extend|before|after|expect|configure))[\w.]*\s*(?:\(|['"`])|(?:async\s+)?def\s+test|func\s+(?:\([^)]*\)\s*)?Test|func\s+test|(?:public\s+)?function\s+(?:test|it_)|@(?:Parameterized|Repeated)?Test\b|\[(?:Fact|Theory|Test|TestMethod|TestCase)|\#\[(?:[\w\\]+(?:::|\\))?[Tt]est\b|testWidgets?\(|TEST(?:_F|_P)?\(|class\s+\w*Test)""")
 OFF = re.compile(r"""^\s*(?:(?:x(?:it|test|describe|context)|(?:it|test|describe|context|suite)(?:\.\w+)*\.(?:skip|todo|fixme|failing))\b|(?:(?:return|throw|try|await)\s+)*(?:(?:t|b|this|self|pytest|\$this|self::|XCT)?(?:\.|->)?(?:skip|pending|Skip|Skipf|SkipNow|skipTest|markTestSkipped|markTestIncomplete)|GTEST_SKIP)\s*(?:\(|""|$)|@(?:pytest\.)?mark\.(?:skip|xfail)\b|@(?:unittest\.)?(?:skip\b|expectedFailure)|@(?:Disabled|Ignore)\b|\#\[ignore)|\[Ignore|\bSkip\s*=\s*""|\b(?:skip|pending):\s*(?:true|"")""")
 STRING = re.compile(r"""\"(?:[^"\\\n]|\\.)*"|'(?:[^'\\\n]|\\.)*'|`(?:[^`\\\n]|\\.)*`""")
 deep = lambda r: len(r) - len(r.lstrip())  # noqa: E731
+
+
+def blank(rows):
+    """The same lines, with the inside of texts that run over several lines emptied. Such a text can stand at the left edge."""
+    out, open_ = [], ""
+    for r in rows:
+        if open_:
+            head, mark, tail = r.partition(open_)
+            out.append(" " * 200 + "." if not mark else " " * 200 + tail)  # deeper than any test
+            open_ = "" if mark else open_
+            continue
+        out.append(r)
+        plain = STRING.sub('""', re.sub(r"(\"{3}|'{3}).*?\1", '""', r))
+        open_ = next((q for q in ('"' * 3, "'" * 3, "`") if plain.count(q) % 2), "") if not leads.comment(r) else ""
+    return out
 
 
 def test_around(rows, a):
@@ -171,13 +186,14 @@ def test_around(rows, a):
     top = next((n for n in range(a, 0, -1) if BEGIN.match(rows[n - 1])), None)
     if not top:
         return "names no line of a test"
+    rows = blank(rows)
     edge, head = deep(rows[top - 1]), top
     while head < len(rows) and re.match(r"\s*(@|\[|#\[)", rows[head - 1]):  # the annotations above a test
         head += 1
     end = len(rows)
     for n in range(head + 1, len(rows) + 1):
         r = rows[n - 1]
-        if r.strip() and deep(r) <= edge and not r.rstrip().endswith(("{", "(", ":", "=>")):
+        if r.strip() and deep(r) <= edge and not (re.match(r"\s*[)}\]{`]", r) and r.rstrip().endswith(("{", "(", ":", "=>"))):  # the head can go on: ") {"
             end = n if deep(r) == edge and re.match(r"\s*(?:[}\])]|end\b)", r) else n - 1
             break
     if a > end:

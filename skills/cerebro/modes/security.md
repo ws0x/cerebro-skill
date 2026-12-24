@@ -12,7 +12,7 @@
 - A table: way in, who may use it, what checks it, where in the code.
 - What is well protected, in green. Colours mean judgement here: use `d.key(y, judge=True)`.
 
-**The drawing sits in a shared drive.** It names a gap in general words: "one endpoint lacks an owner check". Which one, and how it is abused, goes only in the reply, worst first. The proof file follows the same rule. If a real key is exposed, say so at the top of the reply and advise replacing it. Never copy it.
+**The drawing sits in a shared drive.** It names a gap in general words: "one endpoint lacks an owner check". Which one, and how it is abused, goes only in the reply, worst first. In a drawing of one journey even the general words tell which one: there the gap goes only in the reply. The proof file follows the same rule. If a real key is exposed, say so at the top of the reply and advise replacing it. Never copy it.
 
 **An AI step that can act?** Then every text the model reads is a way in: mails, documents, web pages, answers of tools. Draw what each tool may do, with whose rights, and what a person confirms.
 

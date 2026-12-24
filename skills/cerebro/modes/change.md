@@ -11,7 +11,7 @@ git fetch origin pull/123/head
 git worktree add --detach TEMP/pr FETCH_HEAD
 ```
 
-When the diagram is saved, take it away again: `git worktree remove TEMP/pr`.
+When the diagram is saved, take it away again, from the project's own folder: `git worktree remove TEMP/pr`. This is the one thing you may add to the user's repository, and nothing of it stays.
 
 A small change with no effect on structure, data or a journey needs a sentence, not a diagram.
 
