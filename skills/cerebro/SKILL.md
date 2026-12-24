@@ -36,6 +36,8 @@ It prints the project's code, its diagrams and which may be out of date, and the
 | | [data](modes/data.md) | Where does data live, who reads it, how long is it kept? |
 | | [operations](modes/operations.md) | How does it go live, stay up and recover? |
 | | [business](modes/business.md) | How does the work move between people? |
+| | [start](modes/start.md) | I am new here, or take it over. Where do I begin? |
+| | [product](modes/product.md) | What can people do with it today? |
 | | [change](modes/change.md) | What does this pull request change and touch? |
 | | [impact](modes/impact.md) | What breaks if I change or remove this? |
 | **Judge** | [audit](modes/audit.md) | Which design choices will hurt later? |

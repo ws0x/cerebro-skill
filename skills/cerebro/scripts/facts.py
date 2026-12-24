@@ -548,7 +548,7 @@ def show(title, rows, limit):
 class Project:
     """Every code file and what it uses."""
 
-    def __init__(self, root):
+    def __init__(self, root, links=True):
         listed = s.git("-c", "core.quotepath=false", "ls-files", "--cached", "--others", "--exclude-standard", cwd=root).splitlines()
         self.root, self.empty = root, not listed
         self.names = sorted({n for n in listed if not SKIP.search(n) and (root / n).is_file()})
@@ -559,7 +559,7 @@ class Project:
         self.js, py, by_name, self.more = Js(root, self.names, known), Py(known), Names(root, self.code), More(root, self.names, self.code)
         self.lines, self.graph, self.loads, self.broken = {}, {n: set() for n in self.code}, {n: set() for n in self.code}, []
         self.lost = {}
-        for n in self.code:
+        for n in self.code if links else ():
             text = read(root / n)
             self.lines[n] = text.count("\n") + 1
             reader = py if n.endswith(".py") else by_name if n.endswith(NAMED) else self.more if n.endswith(MORE) else self.js
@@ -635,6 +635,16 @@ def unused(project):
     return out
 
 
+def inside(root, path):
+    """A path from the project's folder, also when it was given from the folder the user is in."""
+    path = path.replace("\\", "/")
+    for c in (root / path, pathlib.Path.cwd() / path):
+        c = pathlib.Path(os.path.normpath(c))
+        if c.exists() and c.is_relative_to(root):
+            return "" if c == root else c.relative_to(root).as_posix()
+    sys.exit(f"STOP: there is no {path} in this project.")
+
+
 def main():
     ap = argparse.ArgumentParser(description=__doc__, formatter_class=argparse.RawDescriptionHelpFormatter)
     ap.add_argument("scope", nargs="?", default="")
@@ -644,21 +654,12 @@ def main():
     a = ap.parse_args()
     root, _ = s.here()
 
-    def inside(path):
-        """A path from the project's folder, also when it was given from the folder the user is in."""
-        path = path.replace("\\", "/")
-        here = pathlib.Path(os.path.normpath(pathlib.Path.cwd() / path))
-        for c in (root / path, here):
-            c = pathlib.Path(os.path.normpath(c))
-            if c.exists() and c.is_relative_to(root):
-                return c.relative_to(root).as_posix().strip(".") if c == root else c.relative_to(root).as_posix()
-        sys.exit(f"STOP: there is no {path} in this project.")
     project = Project(root)
     if project.empty:
         sys.exit("STOP: facts.py needs a Git project with files in it.")
     if a.who:
-        return who(project, inside(a.who))
-    scope = inside(a.scope) if a.scope.strip("./\\") else ""
+        return who(project, inside(root, a.who))
+    scope = inside(root, a.scope) if a.scope.strip("./\\") else ""
     names, tests = project.names, project.tests
     use = [n for n in project.code if n not in tests and (not scope or n.startswith(scope + "/") or n == scope)]
     if not use:

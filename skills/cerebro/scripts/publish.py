@@ -25,6 +25,7 @@ sys.path.insert(0, str(pathlib.Path(__file__).resolve().parent))
 import carry  # noqa: E402
 import draw  # noqa: E402
 import facts  # noqa: E402
+import leads  # noqa: E402
 import share  # noqa: E402
 import shared as s  # noqa: E402
 
@@ -127,6 +128,37 @@ def forgotten(proof, root):
     return [f"{n} uses it, and no proof line names that file. Draw it, or write: - Not affected: {n} => {n}:LINE and why" for n in miss[:12]] + ([f"and {len(miss) - 12} more users. facts.py --who lists them"] if len(miss) > 12 else [])
 
 
+RUN = re.compile(r"\b(?:(npm|pnpm|yarn|bun) run|(make|just|composer)|(pnpm|yarn)) ([a-z][\w:-]*)")
+OWN = {"install", "add", "create", "init", "exec", "test", "start", "ci", "update", "require", "dump-autoload", "dlx", "sure", "it", "a", "the", "up", "in", "for", "one", "money"}  # the tool's own words, and plain English
+
+
+def no_command(elements, root):
+    """start: commands on the picture that no file of the project defines."""
+    there = {c.partition(" ")[2].removeprefix("run ") for c, _, _ in leads.collect(facts.Project(root, links=False))["run"]}
+    said = {(m.group(), m.group(4)) for e in elements if e["type"] == "text" for m in RUN.finditer(" ".join(e["text"].split()))}
+    return [f"the picture says '{whole}', and no file of this project defines {name}" for whole, name in sorted(said) if name not in there and (whole.split()[1] == "run" or name not in OWN)]
+
+
+def left_out(proof, root):
+    """product: ways in that no proof line names. For the reader to judge. In a file with many, a line proves the one it belongs to."""
+    whole, lines, folders = set(), {}, ("\0",)
+    for p in proof.values():
+        files, ds, _ = s.cited(p, root)
+        folders += tuple(ds)
+        for f in files:
+            lines.setdefault(f, []).extend(s.spans(p, f))
+            whole |= set() if s.spans(p, f) else {f}
+    found, out = leads.collect(facts.Project(root, links=False))["in"], []
+    starts = {}
+    for _, n, at in found:
+        starts.setdefault(n, set()).add(at)
+    for what, n, at in found:
+        end = min((x for x in starts[n] if x > at), default=10**9)
+        if not (n in whole or n.startswith(folders) or n in lines and (len(starts[n]) == 1 or any(at <= b and a < end for a, b in lines[n]))):
+            out.append(f"{what} ({n}:{at})")
+    return list(dict.fromkeys(out))
+
+
 def stale(code, number, diagram, root, proof_text, elements):
     """Cards and arrows that say what the saved version said, though the lines behind them are not what they were."""
     folder = s.NOTES / f"{code} proof"
@@ -202,7 +234,7 @@ def main():
     if not cards and not any((e.get("customData") or {}).get("bar") for e in elements):
         wrong.append("no cards found. Draw them with the kit's card()")
     wrong += unproved(elements, proof, root, a.mode)
-    wrong += forgotten(proof, root) if a.mode == "impact" else []
+    wrong += forgotten(proof, root) if a.mode == "impact" else no_command(elements, root) if a.mode == "start" else []
     plan = s.blueprint(a.code)
     if a.mode == "blueprint":
         if any("Dashed: missing" in e.get("text", "") for e in elements):
@@ -283,6 +315,8 @@ def main():
     docs = [t for t, p in proof.items() if t in cards and not s.OPEN.match(p) and not s.DATE.search(p) and (c := s.cited(p, root))[0] and not c[1] and all(s.DOC.search(f) for f in c[0])]
     if docs:
         print("LOOK: only a document says this, no code: " + ", ".join(docs[:8]))
+    if a.mode == "product" and (rest := left_out(proof, root)):
+        print(f"LOOK: {len(rest)} ways in that no proof line names. A helper, or something people can do that is missing here? " + "; ".join(rest[:40]) + (" ..." if len(rest) > 40 else ""))
     if a.mode == "design" and a.number not in s.decisions(a.code):
         print("LOOK: the decision is not saved yet, so nobody can resume it or check the build against it. See decisions.py.")
     if kept_edits:
