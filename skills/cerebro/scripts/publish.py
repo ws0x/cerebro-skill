@@ -32,7 +32,7 @@ HOME = re.compile(r"[A-Za-z]:[\\/]+Users[\\/]|/home/\w|/Users/\w")
 
 def parts(elements, mode=""):
     """The cards {title: dashed?}, the arrows between two things [(from, to, dashed?)], titles used twice, and arrows with a loose end."""
-    boxes = {g: e for e in elements if e["type"] == "rectangle" for g in e["groupIds"] if e["width"] > 60}
+    boxes = s.boxes(elements)
     cards, name, twice = {}, {}, []
     for e in elements:
         if e["type"] != "text":
@@ -63,7 +63,7 @@ def links(elements, proof, root):
         commit = next(filter(None, (s.git("merge-base", "HEAD", f"refs/remotes/origin/{b}", cwd=root) for b in ("HEAD", "main", "master"))), "")
     moved = set(s.git("-c", "core.quotepath=false", "diff", "--name-only", "--relative", commit, cwd=root).splitlines()) if commit else set()
     there = set(s.git("-c", "core.quotepath=false", "ls-tree", "-r", "--name-only", commit, cwd=root).splitlines()) if commit else set()
-    boxes = {g: e for e in elements if e["type"] == "rectangle" for g in e["groupIds"] if e["width"] > 60}
+    boxes = s.boxes(elements)
     made = 0
     for e in elements:
         box = next((boxes[g] for g in e["groupIds"] if g in boxes), None) if e["type"] == "text" and e["fontSize"] == 18 else None
@@ -93,7 +93,7 @@ def unproved(elements, proof, root, mode):
         if (a, b) not in steps:
             wrong.append(f"no proof for the arrow '{a} -> {b}'" + (". The proof has it the other way round" if (b, a) in steps else ""))
         elif s.OPEN.match(steps[a, b]) and not dashed and not cards.get(a) and not cards.get(b):
-            wrong.append(f"the arrow '{a} -> {b}' is not a fact yet, so draw it dashed")
+            wrong.append(f"the arrow '{a} -> {b}' is not a fact yet, so draw it dashed: dash=True, or in lanes (step, label, 0, True)")
     known = set(cards) | {t for t in proof if t.startswith("bar:")}
     drawn = {(a, b) for a, b, _ in arrows}
     spare = [t for t in proof if t not in known and "->" not in t] + [f"{a} -> {b}" for a, b in steps if (a, b) not in drawn]
@@ -153,6 +153,13 @@ def main():
         wrong.append("no cards found. Draw them with the kit's card()")
     missing, spare = unproved(elements, proof, root, a.mode)
     wrong += missing
+    plan = s.blueprint(a.code)
+    if a.mode == "blueprint":
+        if any("Dashed: missing" in e.get("text", "") for e in elements):
+            wrong.append('the colour key says dashed is missing. Here it is a suggestion: d.key(y, "Dashed: suggested, not agreed yet")')
+        wrong += s.unsaid(proof, plan) if plan else ["the plan behind this blueprint is not saved yet. Save it with blueprint.py first"]
+    elif a.mode == "design" and plan.get("decision") == a.number:  # the architecture side of the same plan
+        wrong += s.unsaid(proof, plan)
     fine, said = draw.check(drawing)
     if not fine:
         wrong.append("the layout check fails:\n" + said[-1500:])
@@ -206,6 +213,8 @@ def main():
     commit = s.git("rev-parse", "HEAD", cwd=root)
     rests = s.sources(root, proof_text, a.mode)
     note["diagrams"][a.number] = {"name": a.purpose, "mode": a.mode, "date": f"{now:%Y-%m-%d}", "commit": commit} | rests
+    if plan and a.mode in s.PLANS:
+        note["diagrams"][a.number]["blueprint"] = s.plan_mark(plan, s.decisions(a.code).get(a.number))
     s.save_note(a.code, note)
     if loose:
         print(f"LOOK: {loose} arrows don't join two cards, so nobody checked their proof. Join them with d.link, or give d.arrow both ids.")
@@ -213,8 +222,6 @@ def main():
         print("LOOK: these proof lines match nothing in the drawing: " + ", ".join(spare[:8]))
     if a.mode == "design" and a.number not in s.decisions(a.code):
         print("LOOK: the decision is not saved yet, so nobody can resume it or check the build against it. See decisions.py.")
-    if a.mode == "blueprint" and not s.blueprint(a.code):
-        print("LOOK: the plan behind this blueprint is not saved yet. See blueprint.py.")
     if kept_edits:
         print(f"Kept: what the user did by hand ({len(kept_edits)}): " + "; ".join(kept_edits[:12]) + (" ..." if len(kept_edits) > 12 else "") + ". Look at the picture in _Share once more.")
     print(f"Saved: {target}\nProof: {len(cards)} cards, {len(arrows)} arrows, {len(rests['sources'])} project files")

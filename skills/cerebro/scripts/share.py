@@ -77,7 +77,7 @@ def update(code, note, only=None):
                      f'<img src="{data}" alt="{label}: {title}" onclick="this.style.width=this.style.width?\'\':\'auto\'"></section>')
     if not sections:
         return None, wrong
-    page = folder / f"{code} - {note['name']} - All Diagrams.html"
+    page = s.share_page(code, note)
     for old in folder.glob(f"{code} - * - All Diagrams.html"):
         if old != page:
             old.unlink()

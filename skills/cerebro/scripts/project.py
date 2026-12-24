@@ -3,7 +3,7 @@
 python -I project.py                      the code, the diagrams so far, which may be out of date, and the next number
 python -I project.py new ABC "Project Name"
 python -I project.py new ABC "Project Name" --adopt    ABC files exist already and they are this project's
-python -I project.py rename "New Name"                 changes the name here and in the file names of its diagrams
+python -I project.py rename "New Name"                 changes the name here and in the file names, and says which pictures still show the old one
 """
 import os
 import pathlib
@@ -91,10 +91,12 @@ elif sys.argv[1:2] == ["rename"]:
     for f, to in moves:
         os.rename(f, to)
         print(f"Renamed: {f.name}  ->  {to.name}")
-    note["name"] = sys.argv[2]
+    was, note["name"] = note["name"], sys.argv[2]
     s.save_note(code, note)
     if any((s.DIAGRAMS / "_Share").glob(f"{code}*")):
         share.update(code, note)
+    if old := [f"{code}-{n}" for f in s.files(code) if (n := s.FILE.match(f.name).group(2)) in note["diagrams"] and s.flat(f": {was}, ") in s.flat(" ".join(e["text"] for e in s.json.loads(f.read_text(encoding="utf-8"))["elements"] if e["type"] == "text" and not e.get("isDeleted")))]:
+        print(f"LOOK: inside the picture the title still says '{was}': {', '.join(old)}. Change it in their scripts, and save them again under the same numbers.")
 elif len(sys.argv) > 1:
     sys.exit(__doc__)
 

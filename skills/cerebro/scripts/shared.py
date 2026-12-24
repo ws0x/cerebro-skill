@@ -98,10 +98,43 @@ def decisions(code):
     return json.loads(path.read_text(encoding="utf-8")) if path.is_file() else {}
 
 
+def share_page(code, note):
+    """The web page with every picture of the project, for people without Excalidraw."""
+    return DIAGRAMS / "_Share" / f"{code} - {note['name']} - All Diagrams.html"
+
+
 def blueprint(code):
     """The plan of a project before it is built, if there is one."""
     path = NOTES / f"{code} blueprint.json"
     return json.loads(path.read_text(encoding="utf-8")) if path.is_file() else {}
+
+
+def plan_mark(plan, decision=None):
+    """A fingerprint of what the pictures of a plan show. Saved with each picture, so an older one is found later."""
+    shown = {k: v for k, v in plan.items() if k not in ("date", "gone", "still_right", "agreed_in", "answers", "waiting", "decision")}
+    chosen = {k: (decision or {}).get(k) for k in ("question", "choice", "because", "closed", "checks", "would_change")}
+    return hashlib.sha256(json.dumps([shown, chosen], sort_keys=True).encode()).hexdigest()[:16]
+
+
+ANSWER = re.compile(r"\banswers?\s+(\d+(?:\s*(?:,|and)\s*\d+)*)", re.I)
+
+
+def answers(line):
+    """The numbers in 'from you: 24 Dec, answer 2 and 5'."""
+    return [int(n) for m in ANSWER.finditer(line) for n in re.findall(r"\d+", m.group(1))]
+
+
+def unsaid(proof, plan):
+    """Lines that say 'from you' without an answer in the plan that can show it."""
+    out, last = [], len(plan.get("answers") or {})
+    for title, line in proof.items():
+        if not re.match(r"from you\s*:", line, re.I):
+            continue
+        named = answers(line)
+        if any(not 1 <= n <= last for n in named) or not named and not (plan["status"] == "agreed" and re.search(r"\bagreed\b", line, re.I)):
+            out.append(f"'{title}' says it came from the user. Name the answer, such as 'from you: 24 Dec, answer 2'. "
+                       + (f"The plan holds answers 1 to {last}" if last else "The plan holds no answers yet") + ("" if plan["status"] == "agreed" else ", and nothing is agreed yet"))
+    return out
 
 
 def save_note(code, note):
@@ -343,6 +376,17 @@ def shape(path):
     """What a person can see in a drawing. Excalidraw rewrites a file when it is only opened, so bytes prove nothing."""
     keep = ("type", "text", "x", "y", "width", "height", "strokeColor", "backgroundColor", "strokeStyle")
     return {e["id"]: [e.get(k) for k in keep] for e in json.loads(path.read_text(encoding="utf-8"))["elements"] if not e.get("isDeleted")}
+
+
+def boxes(elements):
+    """{group: its card}. The largest rectangle in the group, because a long tag on a card is a rectangle too."""
+    out = {}
+    for e in elements:
+        if e["type"] == "rectangle" and e["width"] > 60:
+            for g in e["groupIds"]:
+                if g not in out or e["width"] * e["height"] > out[g]["width"] * out[g]["height"]:
+                    out[g] = e
+    return out
 
 
 def edits(old, new):
