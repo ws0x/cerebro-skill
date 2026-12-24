@@ -48,7 +48,8 @@ def level(f):
 
 
 def places(evidence, root):
-    return {p for p in s.cited(evidence, root)[0]}
+    files, folders, _ = s.cited(evidence, root)
+    return {*files, *folders}
 
 
 def check(audit, known, old, root, names):
@@ -100,10 +101,10 @@ def check(audit, known, old, root, names):
 
 def really(text, root):
     """Why this doesn't show that something is fixed, or None."""
-    if m := re.search(r"\bcommit ([0-9a-f]{7,40})\b", text):
-        return None if s.git("rev-parse", "--verify", "--quiet", m.group(1) + "^{commit}", cwd=root) else f"Git doesn't know commit {m.group(1)}"
     if s.OPEN.match(text):
         return "that says it is not fixed yet"
+    if m := re.search(r"\bcommit ([0-9a-f]{7,40})\b", text):
+        return None if s.git("rev-parse", "--verify", "--quiet", m.group(1) + "^{commit}", cwd=root) else f"Git doesn't know commit {m.group(1)}"
     return s.weak(text, root)
 
 
@@ -149,7 +150,7 @@ def main():
         if leak := s.private(args[2], names):
             sys.exit(f"NOT SAVED: the text shows {leak[0]}")
         if args[0] == "fixed" and (why := really(args[2], root)):
-            sys.exit(f"NOT SAVED: {why}. Name the line that fixes it, 'commit 1a2b3c4', or what you tried and the day.")
+            sys.exit(f"NOT SAVED: {why}. Name the line that fixes it, 'commit 1a2b3c4', 'removed: src/old.ts', or what you tried and the day.")
         old[args[1]] |= {"status": "accepted" if args[0] == "accept" else "fixed", "why": args[2], "last": today}
         s.write(path, json.dumps(book, ensure_ascii=False, indent=1) + "\n")
     elif args:

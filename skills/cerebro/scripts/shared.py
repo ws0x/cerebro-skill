@@ -1,6 +1,5 @@
 """Where things live, and the project notes. The notes sit beside the diagrams so a skill update can't wipe them."""
 import difflib
-import difflib
 import hashlib
 import json
 import os
@@ -499,13 +498,19 @@ def kept_lines(code, number, diagram, root):
     return quotes(root, proof.read_text(encoding="utf-8"), then)
 
 
+def corrected(places, cites):
+    """Did somebody already write the new numbers? Then every old number that is still cited is also a new one, and some number is not an old one."""
+    old, new = {was for was, _ in places}, {to or was for was, to in places}
+    return new <= cites or cites & old <= new and bool(cites - old)
+
+
 def left(went, proof):
     """What follow() found and this proof line doesn't take into account yet. The rest is right, or was already corrected."""
     out = []
     for path in dict.fromkeys(p for p, _, _ in went):
         places, cites = [(was, to) for p, was, to in went if p == path], set(spans(proof, path))
-        corrected = {to or was for was, to in places} <= cites
-        out += [(path, was, to) for was, to in places if to != was and was in cites and not (to and corrected)]
+        done = corrected(places, cites)
+        out += [(path, was, to) for was, to in places if to != was and was in cites and not (to and done)]
     return out
 
 
@@ -517,7 +522,7 @@ def renumber(proof_text, went):
         for path in dict.fromkeys(p for p, _, _ in went.get(flat(title.lstrip("-* ")), [])) if arrow else []:
             mine = went[flat(title.lstrip("-* "))]
             to = {was: new for p, was, new in mine if p == path and new and new != was}
-            if not to or not any(p == path for p, _, new in left(mine, rest) if new) or set(spans(rest, path)) <= {new for p, _, new in mine if p == path}:
+            if not to or corrected([(was, new) for p, was, new in mine if p == path], set(spans(rest, path))):
                 continue
             fresh = lambda m: "{}-{}".format(*new) if (new := to.get((int(m.group(1)), int(m.group(2) or m.group(1))))) and new[1] > new[0] else str(new[0]) if new else m.group()  # noqa: E731, B023
             rest = place(path).sub(lambda m: m.group(1) + RANGE.sub(fresh, m.group(2)), tidy(rest))  # noqa: B023

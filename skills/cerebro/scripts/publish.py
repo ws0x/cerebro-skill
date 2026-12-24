@@ -80,7 +80,7 @@ def links(elements, proof, root):
 
 def unproved(elements, proof, root, mode):
     """What the proof file does not cover, and proof lines that prove nothing in the drawing."""
-    cards, arrows, twice, _ = parts(elements, mode)
+    cards, arrows, twice, loose = parts(elements, mode)
     bad = {title: why for title, p in proof.items() if (why := s.weak(p, root, {t for t, q in proof.items() if not q.lower().startswith("same as")}))}
     wrong = [f"two cards are called '{t}'. Proof is found by title, so rename one" for t in twice]
     wrong += [f"no proof for the card '{t}'" for t in cards if t not in proof]
@@ -97,12 +97,13 @@ def unproved(elements, proof, root, mode):
             wrong.append(f"the arrow '{a} -> {b}' is not a fact yet, so draw it dashed: dash=True, or in lanes (step, label, 0, True)")
     known = set(cards) | {t for t in proof if t.startswith("bar:")}
     drawn = {(a, b) for a, b, _ in arrows}
-    for t in (t for t in proof if t not in known and "->" not in t):
+    said = {flat(e["text"]) for e in elements if e["type"] == "text"}  # a chip in the title may have its proof too
+    for t in (t for t in proof if t not in known | said and "->" not in t):
         near = s.close(t, [c for c in cards if c not in proof] or cards)
         wrong.append(f"the proof line '{t}' has no card" + (f". Is it '{near[0]}'?" if near else ". Remove the line, or draw it"))
     for a, b in (pair for pair in steps if pair not in drawn):
         unknown = [t for t in (a, b) if t not in cards]
-        wrong.append(f"the proof line '{a} -> {b}' has no arrow" + (f": no card is called '{unknown[0]}'" if unknown else " from the first card to the second" if (b, a) not in drawn else ": it is drawn the other way round"))
+        wrong.append(f"the proof line '{a} -> {b}' has no arrow" + (f": no card is called '{unknown[0]}'" if unknown else (" from the first card to the second" + (". An arrow is drawn without the ids of both cards" if loose else "")) if (b, a) not in drawn else ": it is drawn the other way round"))
     return wrong
 
 
