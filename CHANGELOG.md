@@ -5,7 +5,7 @@
 Start from an idea, before there is any code.
 
 **New mode: `blueprint`**
-- At most 7 questions, then one plan, shown from up to six sides: scope, journeys, screens, data, architecture and roadmap
+- At most 7 questions in one message, then one plan, shown from up to six sides: scope, journeys, screens, data, architecture and roadmap
 - After your yes, a numbered task list for whoever builds it. Every task has a check
 - Solid is what you said, dashed is a suggestion. A solid card names the answer it comes from, and `proof.py` prints that answer beside it
 
