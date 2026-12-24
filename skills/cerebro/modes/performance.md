@@ -16,6 +16,6 @@ Measure the live system only as a normal visitor would, a few times. A load test
 - A table: step, time, share of the total, source.
 - The first fix, with what it can save at most. A step that takes 5% can't save more than 5%.
 
-Draw bars with `d.rect` and write the time beside them. A bar is not a card, so its proof line is `- Bar: Search query => ...`, with the day. Another line from the same runs can say `same as Bar: Search query`.
+`d.bars` draws them to scale. A bar is not a card, so its proof line is `- Bar: Search query => ...`, with the day. Another line from the same runs can say `same as Bar: Search query`.
 
 **Easy to get wrong:** the average hiding slow users, a fast laptop standing in for a phone, time on your own network, a slow step that nobody waits for.

@@ -95,7 +95,9 @@ def unproved(elements, proof, root, mode):
             wrong.append(f"no proof for the arrow '{a} -> {b}'" + (". The proof has it the other way round" if (b, a) in steps else ""))
         elif s.OPEN.match(steps[a, b]) and not dashed and not cards.get(a) and not cards.get(b):
             wrong.append(f"the arrow '{a} -> {b}' is not a fact yet, so draw it dashed: dash=True, or in lanes (step, label, 0, True)")
-    known = set(cards) | {t for t in proof if t.startswith("bar:")}
+    bars = {"bar: " + flat(e["customData"]["bar"]) for e in elements if (e.get("customData") or {}).get("bar")}
+    wrong += [f"no proof for the {t}. Write: - Bar: Name => where the time comes from, and the day" for t in sorted(bars - set(proof))]
+    known = set(cards) | (bars or {t for t in proof if t.startswith("bar:")})  # bars drawn by hand have no name to compare
     drawn = {(a, b) for a, b, _ in arrows}
     said = {flat(e["text"]) for e in elements if e["type"] == "text"}  # a chip in the title may have its proof too
     for t in (t for t in proof if t not in known | said and "->" not in t):

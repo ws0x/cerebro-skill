@@ -18,4 +18,4 @@
 
 **If asked for the hard part,** pick the feature that makes this project special or risky: offline sync, an AI step, permissions, payments. Draw how it works the same way, and add what would go wrong without each guard.
 
-**If asked about the states of one thing,** such as an order or a ticket, draw those instead: a card per state, arrows that name who or what moves it, the final states at the end, and in red the states it can get stuck in. Take the moves from the code that writes the status, not from the list of names.
+**If asked about the states of one thing,** such as an order or a ticket, draw those instead: a card per state, arrows that name who or what moves it, the final states at the end, `d.loop` for one that repeats, and in red the states it can get stuck in. Take the moves from the code that writes the status, not from the list of names.
