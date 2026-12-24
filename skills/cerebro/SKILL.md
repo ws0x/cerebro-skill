@@ -25,7 +25,7 @@ It prints the project's code, its diagrams and which may be out of date, and the
 - **ASK FIRST:** another project may have replaced this one. Tell the user and wait before you draw.
 - **BEHIND or NOT COMPARED:** say so in one line now and in the report, then go on. Don't pull yourself.
 - **It says "first run":** ask the user which folder to save diagrams in, suggest one in their documents, then run `setup.py folder "PATH"` from the same scripts folder. Go on when it says READY. If only the preview is missing, tell the user and continue without it.
-- **No code yet:** choose 3 capital letters that remind people of the project and the name people call it, such as `Corner Shop Website`: what the user says, else the title on its own screens, else its package name. Run `project.py new ABC "Project Name"`. `project.py rename "New Name"` lists pictures to redraw.
+- **No code yet:** choose 3 capital letters that recall the project and the name people call it, such as `Corner Shop Website`: what the user says, else the title on its screens, else its package name. Run `project.py new ABC "Project Name"`. `project.py rename "New Name"` renames it and lists pictures to redraw.
 
 A plan for something new needs a folder first. Suggest one and make it after a yes.
 

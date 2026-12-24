@@ -156,6 +156,8 @@ def main():
     plan = s.blueprint(a.code)
     if a.mode == "blueprint":
         wrong += s.unsaid(proof, plan) if plan else ["the plan behind this blueprint is not saved yet. Save it with blueprint.py first"]
+    elif a.mode == "design" and plan.get("decision") == a.number:  # the architecture side of the same plan
+        wrong += s.unsaid(proof, plan)
     fine, said = draw.check(drawing)
     if not fine:
         wrong.append("the layout check fails:\n" + said[-1500:])

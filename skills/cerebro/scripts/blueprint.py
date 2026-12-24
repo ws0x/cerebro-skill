@@ -107,6 +107,7 @@ def gaps(p, decisions):
         wrong.append(f"{n} features to build in the first version, and 8 is the most. Move the rest to later, with 'after the first version works' as the reason")
     for f in p["features"]:
         label = f"{f['id']} ({f['does']})"
+        wrong += [f"{label}: write its id as a letter and a number, such as F1. A bare number looks like a step in a picture"] * (not re.fullmatch(r"[A-Za-z]+\d+", f["id"]))
         wrong += [f"{label}: helps '{x}', who is not one of the people" for x in f.get("helps", []) if x not in people]
         if f["who"] not in people:
             wrong.append(f"{label}: '{f['who']}' is not one of the people")
@@ -228,13 +229,27 @@ def behind(code, note, p, drawn):
     return out
 
 
-def leftover(was, p, decision):
-    """Words from old names that are gone from the plan, and still stand in the decision."""
+def gone(was, p):
+    """Words from old names that the plan doesn't use any more, now or since an earlier save."""
     def words(plan):
         return {w for k in ("people", "features", "screens", "records", "outside", "steps") for r in plan.get(k, []) for w in re.findall(r"\w{4,}", (r.get("name") or r["does"]).lower())}
-    text = json.dumps({k: decision.get(k) for k in ("question", "choice", "because", "checks")}, ensure_ascii=False).lower()
-    now = json.dumps({k: v for k, v in p.items() if k != "answers"}, ensure_ascii=False).lower()
-    return [w for w in sorted(words(was) - words(p)) if re.search(rf"\b{w}s?\b", text) and not re.search(rf"\b{w}s?\b", now)]
+    now = json.dumps({k: v for k, v in p.items() if k != "answers"}, ensure_ascii=False)
+    old = (words(was) | set(was.get("gone", []))) - words(p)
+    return sorted(old - set(still(old, now)))
+
+
+def still(words, text):
+    return [w for w in sorted(words) if re.search(rf"\b{re.escape(w)}s?\b", text.lower())]
+
+
+def leftover(code, p, drawn):
+    """Where the old words still stand. Untagged cards and tables too, so it can be a word that is still right."""
+    decision = s.decisions(code).get(p.get("decision"), {})
+    if old := still(p.get("gone", []), json.dumps({k: decision.get(k) for k in ("question", "choice", "because", "checks")}, ensure_ascii=False)):
+        print(f"LOOK: decision {p['decision']} still says: {', '.join(old)}. Change it there too, because the task list quotes it")
+    for n, els in sorted(drawn.items()):
+        if old := still(p.get("gone", []), " ".join(" ".join(e["text"].split()) for e in els if e["type"] == "text")):
+            print(f"LOOK: {code}-{n} still says: {', '.join(old)}. The plan doesn't use that word any more. Is it an old name?")
 
 
 def show(code, note, p):
@@ -274,6 +289,7 @@ def show(code, note, p):
         print("LOOK: no blueprint diagram shows: " + ", ".join(missing))
     for x in behind(code, note, p, drawn):
         print(f"LOOK: {x}")
+    leftover(code, p, drawn)
     if not drawn:
         print("Diagrams: none yet")
 
@@ -329,15 +345,14 @@ def main():
             p = json.loads(pathlib.Path(args[1]).read_text(encoding="utf-8-sig"))
         except (OSError, ValueError) as e:
             sys.exit(f"NOT SAVED: can't read {args[1]}: {e}")
+        if isinstance(p, dict):  # a saved plan that was edited holds these already
+            p = {k: v for k, v in p.items() if k not in ("date", "gone")}
         wrong = form(p) or gaps(p, s.decisions(code))
         wrong += [f"the file shows {x}" for x in s.private(json.dumps(p, ensure_ascii=False), s.people(root, note["name"]))]
         if wrong:
             sys.exit("NOT SAVED:\n" + "\n".join(f"- {w}" for w in wrong[:25]) + (f"\n- and {len(wrong) - 25} more" if len(wrong) > 25 else ""))
-        old = leftover(was, p, s.decisions(code).get(p.get("decision"), {})) if was else []
-        was = p | {"date": f"{datetime.date.today():%Y-%m-%d}"}
+        was = p | {"date": f"{datetime.date.today():%Y-%m-%d}"} | ({"gone": old} if was and (old := gone(was, p)) else {})
         s.write(s.NOTES / f"{code} blueprint.json", json.dumps(was, ensure_ascii=False, indent=1) + "\n")
-        if old:
-            print(f"LOOK: decision {p['decision']} still says: {', '.join(old)}. Change it there too, because the task list quotes it")
     elif args and not (len(args) == 2 and args[0] == "tasks"):
         sys.exit("Use: blueprint.py | save FILE.json | tasks FILE.md")
     if not was:
@@ -354,6 +369,7 @@ def main():
         wrong += [f"no diagram shows '{x}', which is in the first version" for x in sorted(lost)]
         if wrong:
             sys.exit("NOT WRITTEN: the plan and its pictures don't say the same yet.\n" + "\n".join(f"- {w}" for w in wrong[:25]))
+        leftover(code, was, drawn)
         text, n = tasks(code, note, was)
         s.write(to, text)
         sys.exit(print(f"Written: {to}, {n} tasks in {len(was['steps'])} steps"))

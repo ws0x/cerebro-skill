@@ -36,7 +36,7 @@ Second round only when an answer opens something that changes the plan, 3 questi
 
 ## 3. Write the plan
 
-As JSON in `TEMP`; the top of `blueprint.py` shows its form. Save with `blueprint.py save FILE`. When it refuses, the plan has a hole: fix the plan, not the wording. Leave `decision` out until the Architecture diagram has its number and its decision is saved.
+As JSON in `TEMP`, for a change starting from the saved one; the top of `blueprint.py` shows its form. Save with `blueprint.py save FILE`. When it refuses, the plan has a hole: fix the plan, not the wording. Leave `decision` out until the Architecture diagram has its number and its decision is saved.
 
 - **Answers** hold the user's own words, also from their first message. The script numbers them, and each solid card names one.
 - **Fixed** is what they can't change: the date, the money, who builds it.
@@ -70,7 +70,7 @@ The whole card must be theirs. When you add a detail of your own, draw it dashed
 
 Use the plan's exact names on the cards, and put a feature's id in the card's tag (`k="F1"`). When a card has more behind it in another diagram, end its text with that number, such as "See ABC-03". Colours keep their meaning from style.md.
 
-When all are saved, run `blueprint.py` again. It names what no diagram shows, what a diagram still shows although the plan changed, and which were saved before the last change. Fix all three.
+When all are saved, run `blueprint.py` again. It names what no diagram shows, what a diagram still shows although the plan changed, and which were saved before the last change. Fix all three. It also names old words that still stand anywhere, such as in a table: change them, or leave the ones that are still right.
 
 ## 5. Agree, then hand over
 
