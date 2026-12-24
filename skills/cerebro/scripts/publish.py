@@ -176,7 +176,7 @@ def no_command(elements, root):
     installed = {w for n in project.names if n.endswith("package.json") and isinstance(p := facts.loose_json(root / n), dict) for k in ("dependencies", "devDependencies") for d in (p.get(k) if isinstance(p.get(k), dict) else ()) for w in (d, d.rpartition("/")[2])}
     wrong, ask = set(), set()
     for text in (" ".join(e["text"].split()) for e in elements if e["type"] == "text" and e["strokeColor"] != RED):  # a red card may say that a command is not there
-        ask |= {m.group(1) for m in FILE.finditer(text) if not any(n == m.group(1) or n.endswith("/" + m.group(1)) for n in project.names)}
+        ask |= {m.group(1) for m in FILE.finditer(text) if m.group(1) not in project.names}
         for m in RUN.finditer(text):
             name = m.group(1).rstrip(".:/")
             if name not in there and not ("/" in name or "." in name) or ("/" in name or "." in name) and name not in there and not (root / name).is_file():
@@ -240,6 +240,8 @@ def test_around(rows, a):
     bare = [STRING.sub('""', r) for r in rows]
     around, at = [], edge
     for r in reversed(bare[:top - 1]):  # the groups this test stands in
+        if deep(r) == at and re.match(r"\s*test\.(?:describe\.)?(?:skip|fixme)\(\s*(?:true\b.*)?\)", r):  # playwright: switches off everything beside it
+            around.append(r)
         if r.strip() and deep(r) < at:
             around, at = [*around, r], deep(r)
     inside = []

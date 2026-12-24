@@ -724,7 +724,7 @@ PRIVATE = {
     "an IP address": r"(?<![\d.])(?!127\.0\.0\.1|0\.0\.0\.0)(?:25[0-5]|2[0-4]\d|1?\d?\d)(?:\.(?:25[0-5]|2[0-4]\d|1?\d?\d)){3}(?![\d.])",
     "a key or token": r"\b(?:sk|pk|rk)_(?:live|test)_\w{10,}|\bsk-(?=[\w-]*\d)[\w-]{16,}|\bnpm_[A-Za-z0-9]{30,}|\bglpat-[\w-]{15,}|\bwhsec_\w{16,}|\bSG\.[\w-]{16,}\.[\w-]{16,}|\bhf_[A-Za-z0-9]{25,}"
                       r"|\bsbp_[a-f0-9]{30,}|\bsb_secret_\w{10,}|\bdop_v1_[a-f0-9]{30,}|hooks\.slack\.com/services/\w+/\w+/\w+|discord(?:app)?\.com/api/webhooks/\d+/[\w-]+|\bGOCSPX-[\w-]{15,}|\bgh[pousr]_\w{20,}|\bgithub_pat_\w{20,}|\bxox[abprs]-[\w-]{10,}|\bAKIA[A-Z0-9]{16}|\bAIza[\w-]{30,}|\beyJ[\w-]{10,}\.[\w-]{10,}|-----BEGIN",
-    "what looks like a password": r"(?i:password|passwd|pwd|(?<![A-Za-z])pass|secret|token|(?:api|access|private)_?key)(?!(?i:iz|[\w-]*(?:name|path|file|dir|type|url)\b))[\w-]*[\"']?\s*[=:]\s*[\"']?(?!process\b|env\b|os\b|import\b|config\b)(?!\.{0,2}/?[a-z_-]+/|[A-Za-z_]\w*\[\w*\])(?=[^\s\"'<>{}$()]*\d)(?=[^\s\"'<>{}$()]*[A-Za-z])[^\s\"'<>{}$()]{8,}|\b(?i:bearer)\s+(?=[\w.~+/-]*\d)[\w.~+/-]{20,}",
+    "what looks like a password": r"(?i:password|passwd|pwd|(?<![A-Za-z])pass|secret|token|(?:api|access|private)_?key)(?!(?i:iz|[\w-]*(?:name|path|file|dir|type)\b))[\w-]*[\"']?\s*[=:]\s*[\"']?(?!process\b|env\b|os\b|import\b|config\b)(?!\.{0,2}/?[a-z_-]+/|[A-Za-z_]\w*\[\w*\])(?=[^\s\"'<>{}$()]*\d)(?=[^\s\"'<>{}$()]*[A-Za-z])[^\s\"'<>{}$()]{8,}|\b(?i:bearer)\s+(?=[\w.~+/-]*\d)[\w.~+/-]{20,}",
     "a long code, maybe a key": r"(?<![\w/.-])(?=[A-Za-z0-9]*[a-z])(?=[A-Za-z0-9]*[A-Z])(?=[A-Za-z]*\d+[A-Za-z]+\d)[A-Za-z0-9]{24,}(?![\w/.-])|(?<![\w/.-])(?=[a-f]*\d)[a-f0-9]{64}(?![\w/.-])",
     "a licence key or card number": r"(?<![\w-])(?=[A-Z0-9-]*\d)(?:(?:[A-Z0-9]{5}-){3,}[A-Z0-9]{5}|(?:[A-Z0-9]{4}-){3,}[A-Z0-9]{4})(?![\w-])",
     "a login inside an address": r"\w+://[^/\s:@]*:(?!(?i:password|passwd|pass|pwd|secret|example|changeme|x+|\*+|\.{3}|<[^>\s]*>|\$?\{[^}\s]*\}|\$\w+)@)[^/\s@]+@",
@@ -743,4 +743,4 @@ def private(text, names=(), allow=()):
     """What should not be in a shared drawing. `allow` holds exact texts the user agreed to. Keys are never agreed to."""
     hits = [(what, m.group()) for what, rx in PRIVATE.items() for m in re.finditer(rx, text)]
     hits += [("the name of someone who worked on it", n) for n in names if re.search(rf"(?<!\w){re.escape(n)}(?!\w)", text, re.I)]
-    return [f"{what}: {hit[:4]}..." for what, hit in dict.fromkeys(hits) if what in NEVER or hit not in allow and not (what in MAYBE_KEY and re.split(r"[=:]\s*[\"']?|\s", hit, maxsplit=1)[-1] in allow)]
+    return [f"{what}: {hit[:4]}..." for what, hit in dict.fromkeys(hits) if what in NEVER or hit not in allow and not (what in MAYBE_KEY and re.split(r"\s*[=:]\s*[\"']?|\s", hit, maxsplit=1)[-1] in allow)]

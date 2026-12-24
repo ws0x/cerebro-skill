@@ -40,6 +40,8 @@ def refuse(tree):
         line = f"line {getattr(n, 'lineno', '?')}: "
         if isinstance(n, ast.Import) and any(a.name != "math" for a in n.names) or isinstance(n, ast.ImportFrom) and (n.module not in ("kit", "math") or n.level):
             return line + "it may import only kit and math. No sys.path line is needed"
+        if isinstance(n, ast.alias) and n.name.startswith("_"):  # math.__loader__ opens every other module
+            return line + "names like that are not for drawing"
         if isinstance(n, ast.Match):
             return line + "use if instead of match"  # a pattern can reach a hidden name without writing it as one
         if isinstance(n, ast.Attribute) and INSIDE.match(n.attr) or isinstance(n, ast.Name) and n.id.startswith("__"):
@@ -72,7 +74,9 @@ def make(script, folder):
 
     tools = types.ModuleType("kit")
     tools.__dict__.update({n: getattr(kit, n) for n in kit.__all__} | {"D": Sheet, "__all__": kit.__all__})
-    names = {n: getattr(builtins, n) for n in SAFE} | {"__import__": lambda name, *_: {"kit": tools, "math": math}[name]}
+    numbers = types.ModuleType("math")  # only what is public, so nothing in it leads further
+    numbers.__dict__.update({n: getattr(math, n) for n in dir(math) if not n.startswith("_")})
+    names = {n: getattr(builtins, n) for n in SAFE} | {"__import__": lambda name, *_: {"kit": tools, "math": numbers}[name]}
     folder.mkdir(parents=True, exist_ok=True)
     limit = int(os.environ.get("CEREBRO_PATIENCE") or 60)
 

@@ -165,7 +165,7 @@ elif sys.argv[1:2] == ["right"]:
     changed = [f"'{t}' ({f}:{a})" for t, places in went.items() for f, (a, _), to in places if not to]
     changed += [f for f, m in (d.get("marks") or {}).items() if f not in lined and s.meaning(f, (root / f).read_bytes()) != m]
     state = s.outdated(root, d, text)
-    if fresh := re.findall(r"(?:new (?:in a folder it shows|beside them)|gone from a folder it shows): [^;]+", state):
+    if fresh := re.findall(r"(?:new (?:in a folder it shows|beside them)|gone from a folder it shows): [^;]+|[1-9]\d* files? changed inside [^,;]+", state):
         changed += fresh
     if changed and "--read-again" not in sys.argv:
         sys.exit("STOP: what it shows has changed: " + ", ".join(changed[:10]) + ". Read that. Is a card wrong, or one missing? Draw it again. Is everything still right? Add --read-again")
