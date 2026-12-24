@@ -4,6 +4,7 @@ C={"blue":("#4a9eed","#a5d8ff","#1d4ed8","#dbe4ff"),"purple":("#8b5cf6","#d0bfff
 "orange":("#f59e0b","#ffd8a8","#b45309","#fff3bf"),"yellow":("#f59e0b","#fff3bf","#b45309","#fff9db"),
 "green":("#22c55e","#c3fae8","#15803d","#d3f9d8"),"red":("#ef4444","#ffc9c9","#b91c1c","#ffe3e3"),
 "grey":("#495057","#e9ecef","#495057","#f1f3f5")}
+__all__=["C","tw","wrap","D","icon","K","mid","bot","right"]
 def tw(s,f): return max(sum(W.get(c,60) for c in l) for l in s.split("\n"))*f/100
 def wrap(s,f,w,lists=True):
     out=[]
@@ -194,7 +195,7 @@ def icon(d,n,x,y,s,col,g):
     elif n=="play":R(2,7,36,26,w,True);L((16,13),(27,20),(16,27),(16,13),f="#ffc9c9")
     elif n=="code":R(2,5,36,30,w,True);L((14,14),(8,20),(14,26));L((26,14),(32,20),(26,26));L((22,12),(18,28))
     elif n=="rocket":L((20,2),(28,13),(28,27),(12,27),(12,13),(20,2),f=w);O(16,12,8,8,"#a5d8ff");L((12,19),(5,30),(12,27));L((28,19),(35,30),(28,27));L((16,28),(20,38),(24,28),f="#ffa94d")
-    else: raise KeyError(n)
+    else: raise KeyError(f"no icon {n}. There are: firewall server db cloud globe person people phone chat mail lock key shield bolt battery clock laptop doc check cross warn bug usb money cart box tag wrench wifi undo calendar search plug gear router fire branch chart play code rocket")
 # ---- shorthand used by most project diagrams
 def K(c,i,t,b="",gap=False,k=None): return dict(c=c,i=i,t=t,b=b,gap=gap,k=k)
 def mid(c): return c["x"]+c["w"]/2,c["y"]+c["h"]/2
@@ -237,3 +238,17 @@ def _link(d,a,b,col="grey",t=None,at=None,dash=False):
         d.arrow([(a["x"]-4 if l else right(a)+4,y),(right(b)+4 if l else b["x"]-4,y)],col,a["id"],b["id"],dash)
         if t: d.text((min(right(a),right(b))+max(a["x"],b["x"]))/2,y-24,t,14,C[col][2],"center")
 D.link=_link
+def _gates(d,y,col,t,steps,fails,words=None,ic=None,note=None):
+    """A zone with a row of steps and, under a step, the card for when it fails (None = nothing). words: the labels between them.
+    Returns the steps, the failures and the bottom y. Join the steps with d.link, and go to the next zone with d.turn."""
+    at=len(d.e);top=d.row(steps,22,y+66,1516,44);fy=bot(top[0])+48;h=max([d.ch(c,top[0]["w"])[3] for c in fails if c]+[0])
+    low=[d.card(p["x"],fy,p["w"],c,h) if c else None for p,c in zip(top,fails)]
+    for k,(p,q) in enumerate(zip(top,low)):
+        if q: d.link(p,q,"red",(words or ["no"]*len(low))[k])
+    end=(fy+h if h else bot(top[0]))+22;d.zone(0,y,1560,end-y,col,t,at,ic,note);return top,low,end
+def _turn(d,a,b,col,ygap,t=None):
+    """Arrow from the right side of a step in d.gates to the first step of the next zone. ygap: a y between the two zones."""
+    ya,yb,x=mid(a)[1],mid(b)[1],min(right(a)+22,1549)
+    d.arrow([(right(a)+4,ya),(x,ya),(x,ygap),(-28,ygap),(-28,yb),(b["x"]-4,yb)],col,a["id"],b["id"])
+    if t: d.text(x,ya-24,t,14,C[col][2],"center") if right(a)<1500 else d.text(x-8,ygap-21,t,14,C[col][2],"right")
+D.gates,D.turn=_gates,_turn

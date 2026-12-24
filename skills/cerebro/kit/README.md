@@ -3,13 +3,13 @@
 Makes real `.excalidraw` files in a hand-drawn, coloured style. Plain Python, nothing to install.
 
 - `kit.py`: the drawing library
-- `check.py`: finds arrows crossing cards, text or each other, overflowing text, touching cards and cards outside their zone
+- `check.py`: finds arrows crossing cards, text or each other, overflowing text, text half over a card, touching cards and cards outside their zone
 - `render.py`: PNG preview with the real Excalidraw engine, for checking only. It uses the Edge, Chrome or Chromium on the computer
 
 ## Use
 
 ```python
-import sys; sys.path.insert(0, r"KIT")
+import sys; sys.path.insert(0, r"KIT")              # not needed when scripts/draw.py runs it
 from kit import *
 d = D(1)                                            # any seed number
 d.head("server", "blue", "Title", "Grey subtitle", [("green", "Label", "Value")])
@@ -25,6 +25,8 @@ d.save("out.excalidraw")
 - Shorthand: `K(colour, icon, title, body, gap, tag)` makes a card dict. `mid(c)`, `bot(c)`, `right(c)` give points on a placed card.
 - `d.table(x, y, [("Column", width)], rows, title)`: clean table, returns its bottom y. `d.key(y)`: colour legend. `d.down(last, first, colour, ygap)`: arrow from the end of one row to the start of the next.
 - `d.link(a, b, colour, "label", at)`: straight arrow between two cards, up, down or sideways. `at` moves it along the side. `d.zone(..., off=300)` moves a zone's title right, so an arrow can enter the first card.
+- `top, low, y = d.gates(y, colour, title, steps, fails, words, icon)`: numbered steps with a card under each for when it fails, or `None`. `d.turn(top[-1], next_top[0], colour, ygap)` leads from it to the next zone.
+- `d.card(x, y, w, card, h)` returns the placed card. `d.row(cards, x, y, w, gap)` returns a list of them. `d.ch(card, w)[3]` is the height a card needs, to make a few equal.
 - Lower level: `d.card`, `d.row`, `d.zone`, `d.label`, `d.text`, `d.arrow`, `icon`.
 - Colours: blue, purple, orange, yellow, green, red, grey.
 - Icons: firewall server db cloud globe person people phone chat mail lock key shield bolt battery clock laptop doc check cross warn bug usb money cart box tag wrench wifi undo calendar search plug gear router fire branch chart play code rocket.

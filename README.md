@@ -8,6 +8,26 @@ Cerebro is a skill for [Claude Code](https://claude.com/claude-code). Ask a ques
 
 *This map was drawn by Cerebro. [Open the editable file](docs/mode-map.excalidraw) at excalidraw.com.*
 
+## See it work
+
+**The question,** asked about [Uptime Kuma](https://github.com/louislam/uptime-kuma), a public project that watches websites:
+
+> What happens from the moment a website I monitor goes down until I get the message, and what happens when it comes back?
+
+**The answer:**
+
+![Ten numbered steps from a failing website to the Down message and back to the Up message, and three cases in which no message comes](docs/example.png)
+
+**Part of its proof,** saved with the diagram:
+
+| Box or arrow | Where it comes from |
+|---|---|
+| Any retries left? | [`server/model/monitor.js:1024`](https://github.com/louislam/uptime-kuma/blob/90ad84f78c9f4ae9a00b0dc38cc90496694e6b73/server/model/monitor.js#L1024) |
+| Status becomes Down -> Write the message | [`server/model/monitor.js:1046`](https://github.com/louislam/uptime-kuma/blob/90ad84f78c9f4ae9a00b0dc38cc90496694e6b73/server/model/monitor.js#L1046) |
+| Maintenance in between | [`server/model/monitor.js:1536`](https://github.com/louislam/uptime-kuma/blob/90ad84f78c9f4ae9a00b0dc38cc90496694e6b73/server/model/monitor.js#L1536) |
+
+It was made by a fresh Claude session, from the code only. The steps are easy to guess. The three cases at the bottom, when you hear nothing, are why you ask. [Open the editable file](docs/example.excalidraw) at excalidraw.com and select a card to jump to its code.
+
 ## Start in 3 steps
 
 **1. Install it**
@@ -64,6 +84,8 @@ Then copy the folder `cerebro-skill/skills/cerebro` into `.claude/skills` in you
 | `/cerebro list` | Your diagrams, and which may be out of date |
 | `/cerebro refresh` | Only the diagrams your code has outgrown |
 | *How does login work here?* | Plain words are fine. This one becomes `lifecycle` |
+| *How should we divide this code?* | Today, a better structure, and safe steps between |
+| *Put this diagram on pull request 41* | A comment with the picture and its proof. You see it first and say yes |
 
 ## The 11 modes
 
@@ -72,12 +94,12 @@ Then copy the folder `cerebro-skill/skills/cerebro` into `.claude/skills` in you
 | Mode | Question | What it looks at | What it draws |
 |---|---|---|---|
 | `architecture` | What are the parts and how do they talk? | Code, config, live addresses | Zones, cards and a table of the tools used |
-| `structure` | How is the code divided? | Which folders depend on which | Layers, shortcuts past the rules, big files that change often |
+| `structure` | How is the code divided, and how should it be? | Which folders depend on which, in JavaScript, TypeScript, Python, PHP, Kotlin and Java | Layers, shortcuts past the rules, big files that change often. On request a target and the steps to it |
 | `lifecycle` | What happens from click to answer? | Route, checks, error codes | Numbered steps, and what a "no" looks like at each check. Also a project's hardest feature |
 | `data` | Where does data live, and for how long? | Tables, storage, cache rules | Records, how they connect, who can read them |
 | `operations` | How does it go live and recover? | Build, hosting, logs, backups | The release path and a map of failures |
 | `business` | How does work move between people? | Roles, statuses, approvals, then you | One lane per person. It asks you at most 5 questions |
-| `change` | What does this pull request touch? | The difference between two versions | One picture with new, changed and removed parts |
+| `change` | What does this pull request touch? | The difference between two versions, and the decision behind it | One picture with new, changed and removed parts |
 
 ### Judge
 
@@ -101,9 +123,9 @@ Each step reuses what the one before it found:
 
 1. **Understand** the project. Every box gets a line of proof.
 2. **Judge** it. The findings are kept, so a weak point you accepted isn't raised again as new.
-3. **Decide** with `design`. It must deal with the open findings it touches.
+3. **Decide** with `design`. It must deal with the open findings it touches. The decision is saved with 3 to 7 checks, so you can stop and resume another day.
 4. **Build it.** That is a separate request.
-5. **Check** with `change`: does the pull request do what the design said?
+5. **Check** with `change`: each check of the decision is answered with a line of code, or named as missing.
 6. **Refresh** the diagrams that are now out of date.
 
 You can start anywhere. Nothing is required first.
@@ -116,21 +138,35 @@ ABC-05 - Corner Shop Website - Login Journey.excalidraw
 
 The code and number are the label. The project name and purpose say what it is. Each project keeps its own code and count.
 
+```
+your diagrams folder/
+  ABC-05 - Corner Shop Website - Login Journey.excalidraw    the real, editable diagram
+  _Share/     a picture of each diagram, and one web page per project with all of them
+  _Archive/   older versions
+  _Cerebro/   the memory: proof, drawing scripts, findings and decisions
+```
+
+**For people without Excalidraw,** send them the one web page from `_Share`. It works offline and holds every diagram of the project. Cerebro never uploads it.
+
 ## Why you can trust a box
 
-- **Proof for every card.** A small file beside your diagrams says which file or check each card came from. Without it, the diagram isn't saved.
+- **Proof for every card and arrow.** A small file beside your diagrams says which file, or which dated check, each one came from. A missing file, a line that doesn't exist or a vague reason stops the save.
+- **The right copy.** Before drawing, it compares your folder with the server and warns you when it is behind or was replaced by another project.
 - **Dashed means not certain.** Missing, planned or unconfirmed parts are never drawn as solid.
 - **Checked twice.** A script looks for crossing arrows and text that doesn't fit. Then Claude looks at the picture.
-- **Your edits are safe.** If you changed a diagram by hand, Cerebro asks before replacing it. Old versions go to `_Archive`.
+- **Updates stay small.** The script behind each drawing is kept, so an update changes only what is no longer true. Changed comments and blank lines don't count as changes in most languages.
+- **Your edits are safe.** What you moved, wrote or recoloured by hand is carried into the next version. When an edit no longer fits, Cerebro asks. Old versions go to `_Archive`.
+- **One click to the code.** When the project is on GitHub, a card opens the exact lines it came from.
 
-It can still be wrong. For a decision that matters, open the proof and check it.
+It can still be wrong. The script sees that a file exists, not that it proves the box: Claude judges that. For a decision that matters, open the proof and check it.
 
 ## What it never does
 
 - Change your project, its hosting or its accounts
 - Open files that hold passwords or keys
 - Attack or load-test a live system
-- Save a diagram that contains an email address or a key it recognises
+- Upload or post anything, unless you ask for a pull request comment and approve it
+- Save a diagram with an email address, phone number, licence key or password-like token it recognises, or the full name of someone in the project's Git history. It can't recognise other people's names
 
 ## If something goes wrong
 
@@ -141,7 +177,7 @@ It can still be wrong. For a decision that matters, open the proof and check it.
 | Wrong project name | Ask: "rename this project in Cerebro to ..." |
 | Diagrams saved in the wrong place | Ask: "change the Cerebro folder to ..." |
 
-To update Cerebro, run the install command again.
+To update Cerebro, run the install command again. What is new is in the [changelog](CHANGELOG.md).
 
 ## Credits
 
@@ -149,11 +185,15 @@ Cerebro combines ideas from three projects. No files were copied from them. [Det
 
 | Project | What Cerebro learned |
 |---|---|
-| [pinchen147/system-design-skill](https://github.com/pinchen147/system-design-skill) | Sizing a question first, reasons that are numbers, findings that keep their identity |
-| [tt-a1i/archify](https://github.com/tt-a1i/archify) | Facts read from code, before and after in one picture, timelines |
-| [wshobson/agents](https://github.com/wshobson/agents) `architecture-patterns` | Which way code should depend, and how to divide it |
+| [pinchen147/system-design-skill](https://github.com/pinchen147/system-design-skill) | Sizing a question first, reasons that are numbers, findings that keep their identity, guides for common systems, decisions you can resume |
+| [tt-a1i/archify](https://github.com/tt-a1i/archify) | Facts read from code, proof you can open, before and after in one picture, timelines, output that is easy to share |
+| [wshobson/agents](https://github.com/wshobson/agents) `architecture-patterns` | Which way code should depend, how to divide it, and how to get there |
 
 The preview uses [Excalidraw](https://github.com/excalidraw/excalidraw) and its Excalifont.
+
+## Help make it better
+
+Reports of a wrong box are the most useful ones. See [CONTRIBUTING.md](CONTRIBUTING.md).
 
 ## Licence
 

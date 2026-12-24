@@ -8,9 +8,11 @@
 
 **Draw**
 - A row per place: browser or app, on the way, server, result. Number every step.
-- Checks as yellow gates in a row, with a red card under each: the code or status, and the words the user sees.
+- Checks as yellow gates in a row, with a red card under each: the code or status, and the words the user sees. `d.gates` draws this.
 - Login and permission checks as their own gates. If there are none, say so in a grey card.
-- A last row, "When something breaks": lost network, timeout, outside service down. Say whether the user's work is saved, retried or lost.
+- What breaks on its own: lost network, timeout, outside service down. Put it under the step where it happens, or in a last row "When something breaks". Say whether the user's work is saved, retried or lost.
+
+**No click?** A timer, a queue or a message can start it too. Then use a row per phase, begin with what sets it off and how often, and leave out the login gate.
 
 **Easy to get wrong:** retries that don't exist, a success message shown before the work is done, a check in the browser that the server doesn't repeat.
 

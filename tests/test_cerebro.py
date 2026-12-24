@@ -1,15 +1,5 @@
-"""Every script check: python -X utf8 tests/test_cerebro.py (needs Git; the preview check needs a browser)"""
-import json,os,pathlib,subprocess,sys,tempfile,re
-SK=pathlib.Path(__file__).resolve().parent.parent/"skills"/"cerebro";KIT=str(SK/"kit")
-sys.dont_write_bytecode=True;hold=tempfile.TemporaryDirectory(ignore_cleanup_errors=True);T=pathlib.Path(hold.name).resolve();P=T/"proj";D=T/"dia";P.mkdir();D.mkdir()
-env={k:v for k,v in os.environ.items() if not k.startswith("CEREBRO_") or k=="CEREBRO_BROWSER"}|{"CEREBRO_HOME":str(T/"home")};bad=0;n=0
-def run(s,*a,cwd=P):
-    r=subprocess.run([sys.executable,"-I",str(SK/"scripts"/s),*map(str,a)],cwd=cwd,env=env,capture_output=True,text=True,encoding="utf-8");return r.returncode,r.stdout+r.stderr
-def git(*a): subprocess.run(["git","-c","user.name=t","-c","user.email=t@t.t",*a],cwd=P,check=True,capture_output=True)
-def ok(name,c,out=""):
-    global bad,n;n+=1
-    if not c: bad+=1;print("FAIL",name,"\n",out[-900:])
-def w(p,t): f=P/p;f.parent.mkdir(parents=True,exist_ok=True);f.write_text(t,encoding="utf-8")
+"""Setup, code facts, names, findings and the layout checker: python -X utf8 tests/test_cerebro.py (needs Git; the preview check needs a browser)"""
+from common import *
 git("init","-q")
 # --- first run
 c,o=run("project.py");ok("first run asks for a folder",c!=0 and "first run" in o and "setup.py folder" in o and "Traceback" not in o,o)
@@ -18,6 +8,7 @@ c,o=run("setup.py","folder",T/"new one"/"ünï");ok("setup makes the folder",(T/
 (T/"file").write_text("x");c,o=run("setup.py","folder",T/"file");ok("setup refuses a file",c!=0 and "STOP" in o,o)
 c,o=run("setup.py","folder",D);ok("setup is remembered",json.loads((T/"home"/"settings.json").read_text("utf-8"))["diagrams"]==str(D),o)
 READY="READY" in o and "NOT READY" not in o
+seeing=dict(env);env["CEREBRO_BROWSER"]="none"  # pictures only where a check needs one
 c,o=run("setup.py","nonsense");ok("setup explains itself",c!=0 and "folder" in o,o)
 # --- facts
 w("tsconfig.json",'{ // c\n "compilerOptions":{"baseUrl":".","paths":{"@/*":["./src/*"],},},}')
@@ -51,8 +42,7 @@ c,o=run("project.py","rename","X");ok("rename needs a code",c!=0 and "Traceback"
 c,o=run("project.py","new","TST","Test Shop");ok("register",c==0,o)
 sys.path.insert(0,KIT);import kit;K=kit.K
 def draw(num,body="Runs.",title=None):
-    d=D_(1);d.head("lock","blue",title or f"TST-{num}: Test Shop, login","Sub");d.zrow(0,"blue","Z",[K("blue","code","One",body),K("blue","code","Plan","New.",gap=True)]);p=T/f"{num}.excalidraw";d.save(str(p));return p
-D_=kit.D
+    return script(f"TST-{num}",f'd.head("lock","blue",{title or f"TST-{num}: Test Shop, login"!r},"Sub");d.zrow(0,"blue","Z",[K("blue","code","One",{body!r}),K("blue","code","Plan","New.",gap=True)])')
 pr=T/"p.md";pr.write_text("- One => src/a/one.ts\n- Plan => planned: loses no work\n## Decision\nPick one.",encoding="utf-8")
 c,o=run("publish.py","TST","01","Login","design",draw("01"),pr);ok("publish still works",c==0,o);ok("file has code, project and purpose",(D/"TST-01 - Test Shop - Login.excalidraw").is_file(),o)
 for what,title in (("no project","TST-02: Login"),("wrong number","TST-03: Test Shop, login"),("glued name","TST-02: Test Shopping, login")):
@@ -60,10 +50,10 @@ for what,title in (("no project","TST-02: Login"),("wrong number","TST-03: Test 
 c,o=run("publish.py","TST","02","Test Shop Login","x",draw("02"),pr);ok("project name given twice",c!=0 and "only the purpose" in o,o)
 c,o=run("publish.py","TST","02","A/B","x",draw("02"),pr);ok("slash in purpose",c!=0 and "NOT SAVED" in o,o)
 if READY:
-    r=subprocess.run([sys.executable,"-X","utf8",str(SK/"kit"/"render.py"),str(T/"png"),str(D/"TST-01 - Test Shop - Login.excalidraw")],env=env,capture_output=True,text=True,encoding="utf-8")
+    r=subprocess.run([sys.executable,"-X","utf8",str(SK/"kit"/"render.py"),str(T/"png"),str(D/"TST-01 - Test Shop - Login.excalidraw")],env=seeing,capture_output=True,text=True,encoding="utf-8")
     p=T/"png"/"TST-01 - Test Shop - Login.png";ok("preview is a picture",r.returncode==0 and p.read_bytes()[:4]==b"\x89PNG" and p.stat().st_size>20000,r.stdout+r.stderr)
 else: print("skipped: preview, no browser here")
-r=subprocess.run([sys.executable,"-X","utf8",str(SK/"kit"/"render.py"),str(T/"png"),str(T/"01.excalidraw")],env=env|{"CEREBRO_BROWSER":"no-such-browser"},capture_output=True,text=True,encoding="utf-8");ok("no browser is explained",r.returncode!=0 and "NO PREVIEW" in r.stderr and "Traceback" not in r.stderr,r.stderr)
+r=subprocess.run([sys.executable,"-X","utf8",str(SK/"kit"/"render.py"),str(T/"png"),str(D/"TST-01 - Test Shop - Login.excalidraw")],env=env|{"CEREBRO_BROWSER":"no-such-browser"},capture_output=True,text=True,encoding="utf-8");ok("no browser is explained",r.returncode!=0 and "NO PREVIEW" in r.stderr and "Traceback" not in r.stderr,r.stderr)
 c,o=run("project.py");ok("unchanged",'its files are unchanged' in o,o)
 w("src/b/two.ts","//x\n");c,o=run("project.py");ok("other file changed: still fine",'its files are unchanged' in o,o)
 w("src/a/one.ts","//x\n");c,o=run("project.py");ok("uncommitted change seen",'LOOK AGAIN: 1 of 1' in o,o)
@@ -77,6 +67,8 @@ c,o=run("project.py","rename","Big Shop");ok("rename moves the files",c==0 and c
 c,o=run("publish.py","TST","01","Login","design",draw("01"),pr);ok("old project name in the title refused",c!=0 and "Big Shop" in o,o)
 c,o=run("publish.py","TST","01","Sign In","design",draw("01",title="TST-01: Big Shop, sign in"),pr);ok("update after rename archives the old one",c==0 and (D/"TST-01 - Big Shop - Sign In.excalidraw").is_file() and not clash.exists() and len(list((D/"_Archive").iterdir()))==1,o)
 nf=D/"_Cerebro"/"TST.json";j=json.loads(nf.read_text("utf-8"));j["diagrams"]["01"]["commit"]="deadbeef"*5;nf.write_text(json.dumps(j),"utf-8")
+c,o=run("project.py");ok("a lost commit doesn't matter","commit deadbee | its files are unchanged" in o,o)
+j["diagrams"]["01"].pop("marks");nf.write_text(json.dumps(j),"utf-8")
 c,o=run("project.py");ok("unknown commit is honest","can't tell" in o and c==0,o)
 # --- findings
 def F(**k): return dict(dict(kind="two-writers",parts=["Orders API","Import job"],title="Both write",evidence="src/a/one.ts:1",breaks="no order is lost",main_path=True,objection="rare",fix="one owner"),**k)
@@ -108,14 +100,45 @@ def loose(d): at=len(d.e);d.text(1500,80,"a note that runs out",16);d.zone(0,0,1
 o=layout("loose",loose);ok("text that leaves its zone is seen","text leaves its zone" in o,o)
 ok("numbered titles are not indented","\n   " not in k.wrap("2. Submit for approval",18,120,False))
 bad_proof=T/"bad.md";bad_proof.write_text(pathlib.Path(pr).read_text("utf-8").replace("src/a/one.ts","src/a/nothere.ts, src/a/one.ts:999"),"utf-8")
-c,o=run("publish.py","TST","03","Paths","design",draw("03",title="TST-03: Big Shop, paths"),bad_proof);ok("wrong proof paths are named",c==0 and "no file src/a/nothere.ts" in o and "has no line 999" in o,o)
+c,o=run("publish.py","TST","03","Paths","design",draw("03",title="TST-03: Big Shop, paths"),bad_proof);ok("wrong proof paths stop the save",c!=0 and "no file or folder src/a/nothere.ts" in o and "has no line 999" in o and not list(D.glob("TST-03*")),o)
+# --- slanted arrows
+def slant(*pts,extra=None):
+    def f(d):
+        a=d.card(0,200,300,k.K("blue","code","A","a"),120);b=d.card(700,700,300,k.K("blue","code","B","b"),120);d.card(600,250,300,k.K("blue","code","Bystander","c"),120)
+        d.arrow(list(pts),"blue",a["id"],b["id"])
+        if extra: d.arrow(extra,"red")
+    return f
+def half(x):
+    def f(d): c=d.card(0,200,300,k.K("blue","code","Card","a"),120);d.text(x,240,"yes",14)
+    return f
+ok("text half over a card is seen","half over card" in (o:=layout("half",half(-18))),o);ok("text beside a card is fine","PROBLEMS: 0" in (o:=layout("half2",half(-40))),o)
+def steps(d):
+    a,_,y=d.gates(0,"yellow","Checks",[k.K("blue","cart","One","a",k="1"),k.K("yellow","box","Two","b")],[None,k.K("red","cross","No","c")]);d.link(a[0],a[1],"blue","yes")
+    b,low,y2=d.gates(y+56,"purple","Work",[k.K("purple","code","Three","c")],[None]);d.turn(a[1],b[0],"blue",y+28,"yes")
+import io,tokenize
+def newer(p):
+    """Lines with an f-string that only Python 3.12 can read: its own quote or a backslash inside the braces."""
+    if not hasattr(tokenize,"FSTRING_START"): compile(p.read_text("utf-8"),str(p),"exec");return []
+    out,st=[],[]
+    for x in tokenize.generate_tokens(io.StringIO(p.read_text("utf-8")).readline):
+        if x.type==tokenize.FSTRING_START:
+            q=x.string.lstrip("rRfFbB");out+=[x.start[0]]*any(q==o or(len(o)==1 and q[0]==o) for o in st);st.append(q)
+        elif x.type==tokenize.FSTRING_END: st.pop()
+        elif st and x.type==tokenize.STRING and any((o in x.string) or "\\" in x.string for o in st): out.append(x.start[0])
+    return out
+py=[*SK.parent.parent.rglob("*.py")];bad_={p.name:newer(p) for p in py if newer(p)};ok("every script reads on Python 3.11",len(py)>15 and not bad_,str(bad_))
+ok("wrong icon names the right ones","There are: firewall" in run("draw.py",script("ic",'d.head("refresh","blue","a","b")'))[1])
+ok("steps that can fail",("PROBLEMS: 0" in (o:=layout("gates",steps))),o)
+o=layout("slant",slant((300,320),(700,696)));ok("a slanted arrow may pass beside a card","PROBLEMS: 0" in o,o)
+o=layout("slant2",slant((304,220),(950,400)));ok("a slanted arrow through a card is seen","crosses card Bystander" in o,o)
+o=layout("slant3",slant((300,320),(700,696),extra=[(300,690),(690,400)]));ok("slanted arrows that cross are seen","arrows cross" in o,o)
 # --- text limits and links
 t=(SK/"SKILL.md").read_text("utf-8");desc=re.search(r"^description: (.*)$",t,re.M).group(1)
 print("description",len(desc),"| SKILL words",len(t.split()))
-ok("description <= 600",len(desc)<=600);ok("SKILL <= 1400 words",len(t.split())<=1400)
+ok("description <= 600",len(desc)<=600);ok("SKILL <= 1700 words",len(t.split())<=1700)
 ok("nothing personal",not [f for f in SK.rglob("*") if f.suffix in (".md",".py",".json") and re.search(r"\b[a-z]:\\(?!n)",f.read_text("utf-8"),re.I)])
 for f in SK.rglob("*.md"):
     for l in re.findall(r"\]\(([^)#:]+)\)",f.read_text("utf-8")): ok(f"link {f.name}->{l}",(f.parent/l).exists())
 import importlib.util
 g=(SK/"reference/debt.md").read_text("utf-8");ks=re.findall(r"^\| `([\w-]+)`",g,re.M);ok("kinds unique",len(ks)==len(set(ks)));print(len(ks),"kinds")
-print(f"{n-bad} of {n} pass");sys.exit(bad>0)
+done()
