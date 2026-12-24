@@ -2,6 +2,7 @@
 
 ## Not released yet
 
+- New mode `blueprint`: a project before it has code, as one checked plan shown from up to six sides, with a task list for whoever builds it
 - A plan drawn before there was code is marked for a second look once code is added
 - How to use it in Codex and Antigravity
 

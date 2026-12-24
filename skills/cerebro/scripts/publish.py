@@ -43,7 +43,7 @@ def parts(elements, mode=""):
             title = flat(e["text"])
             twice += [title] if title in cards else []
             # a design may argue on a solid red card: a weakness is a reason, not a part
-            cards[title] = hit[0]["strokeStyle"] == "dashed" or mode == "design" and hit[0]["backgroundColor"] == "#ffc9c9"
+            cards[title] = hit[0]["strokeStyle"] == "dashed" or mode in s.PLANS and hit[0]["backgroundColor"] == "#ffc9c9"
             name[hit[0]["id"]] = title
     arrows, loose = [], 0
     for e in (e for e in elements if e["type"] == "arrow"):
@@ -204,7 +204,7 @@ def main():
     s.write(baseline.with_name(f"{label}.md"), proof_text)
     s.write(baseline.with_name(f"{label}.py"), script_text)
     commit = s.git("rev-parse", "HEAD", cwd=root)
-    rests = s.sources(root, proof_text)
+    rests = s.sources(root, proof_text, a.mode)
     note["diagrams"][a.number] = {"name": a.purpose, "mode": a.mode, "date": f"{now:%Y-%m-%d}", "commit": commit} | rests
     s.save_note(a.code, note)
     if loose:
@@ -213,6 +213,8 @@ def main():
         print("LOOK: these proof lines match nothing in the drawing: " + ", ".join(spare[:8]))
     if a.mode == "design" and a.number not in s.decisions(a.code):
         print("LOOK: the decision is not saved yet, so nobody can resume it or check the build against it. See decisions.py.")
+    if a.mode == "blueprint" and not s.blueprint(a.code):
+        print("LOOK: the plan behind this blueprint is not saved yet. See blueprint.py.")
     if kept_edits:
         print(f"Kept: what the user did by hand ({len(kept_edits)}): " + "; ".join(kept_edits[:12]) + (" ..." if len(kept_edits) > 12 else "") + ". Look at the picture in _Share once more.")
     print(f"Saved: {target}\nProof: {len(cards)} cards, {len(arrows)} arrows, {len(rests['sources'])} project files")

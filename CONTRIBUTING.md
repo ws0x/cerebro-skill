@@ -29,7 +29,7 @@ If you changed the instructions (`SKILL.md`, `modes`, `style.md`), also try them
 
 - **No packages.** The scripts use only what comes with Python, so installing stays one command.
 - **The look stays.** Hand-drawn, one colour with one meaning. Better helpers are welcome, a new style is not.
-- **A new mode needs a question** that none of the 11 answers. Most ideas fit inside one.
+- **A new mode needs a question** that none of the 12 answers. Most ideas fit inside one.
 - **A rule that matters is checked by a script,** not only asked for in words.
 - **Short words.** Many readers don't have English as their first language.
 - **Say where an idea came from** in `skills/cerebro/CREDITS.md`, with its licence.

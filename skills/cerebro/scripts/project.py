@@ -122,6 +122,8 @@ for name in there.values():
     print(f"  {name} | not recorded in the notes")
 if note["diagrams"]:
     print("Proof and drawing scripts:", s.NOTES / f"{code} proof")
+if p := s.blueprint(code):
+    print(f"Blueprint: {p['status']} since {p['date']}: {p['goal']} (blueprint.py shows it)")
 for n, d in sorted(s.decisions(code).items()):
     print(f"Decision: {code}-{n}, {d['status']}: {d['question']} (decisions.py {n} shows it)")
 if (s.NOTES / f"{code} findings.json").is_file():
