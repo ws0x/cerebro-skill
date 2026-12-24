@@ -8,7 +8,7 @@ A blueprint is one plan shown from up to six sides. The plan is a file that a sc
 
 ## 1. Resume or begin
 
-Run `python -I "SKILL/scripts/blueprint.py"`. A saved plan is where you start: don't ask again what was answered.
+The project needs its code first (`project.py new`, step 1 of the skill). Then run `python -I "SKILL/scripts/blueprint.py"`. A saved plan is where you start: don't ask again what was answered.
 
 Take in everything the user already gave: their message, notes, a brief, links, an older app. Never ask what is in there.
 
@@ -20,23 +20,32 @@ At most 7 numbered questions in one message, each with your suggested answer, so
 2. What are the 1 to 3 things it must do on the first day?
 3. What is **not** in the first version? Suggest at least two things people will expect.
 4. What must never happen? Money, double bookings, someone else's private data.
-5. How many people, how often, and on what: phone, computer, bad network?
+5. How many people, how often, and on what: phone, computer, bad network? Who must take part but can't use it, for example without a smartphone?
 6. What is fixed: deadline, money, who builds it, tools and accounts they have?
 7. How will they know in three months that it worked?
 
 Challenge the idea once, in a sentence, when something that exists would do the job or the first version is too big. Then go on with what they choose.
 
+Read the answers against each other before you plan:
+
+- **Two answers can't both be true,** such as "nobody sees addresses" and "show the house on a map". Name both in one sentence and suggest one way that keeps the promise. Never pick one silently.
+- **They want everything at once.** Don't argue twice. Put it in order: at most 8 features first, the rest `later` because the first version must work first. Ask if the order is right.
+- **"I don't know", or no answer to that point.** Use your suggestion, list it in `assumed` and `waiting`, and ask again in the report.
+
 Second round only when an answer opens something that changes the plan, 3 questions at most. Nobody there to answer? Use your suggestions, list them in `assumed`, and leave the plan `open`.
 
 ## 3. Write the plan
 
-As JSON in `TEMP`; the top of `blueprint.py` shows its form. Save with `blueprint.py save FILE`. When it refuses, the plan has a hole: fix the plan, not the wording.
+As JSON in `TEMP`; the top of `blueprint.py` shows its form. Save with `blueprint.py save FILE`. When it refuses, the plan has a hole: fix the plan, not the wording. Leave `decision` out until the Architecture diagram has its number and its decision is saved.
 
-- **Features** say who does what, starting with a verb. The first version is the smallest one somebody would really use, 8 at most.
+- **Answers** hold the user's own words, also from their first message. The script numbers them, and each solid card names one.
+- **Fixed** is what they can't change: the date, the money, who builds it.
+- **Features** say who does what, starting with a verb. The first version is the smallest one somebody would really use, 8 at most. Someone who can't do it alone goes in `helps`. What happens outside the software, such as paying cash, gets `by_hand`.
 - **Checks** can fail. "Works well" can't. "Two people press Book for the same time, and one is told it's taken" can.
-- **Steps** each end in something a person can use or see. The first goes through every layer, however thin. No step called "backend" or "database".
-- **Promises** come from question 4, and each names the step that must prove it.
-- **Risks** are what would make the project pointless or impossible, not "delays". Each has the cheapest test, in the earliest step it threatens.
+- **Steps** each end in something a person can use or see. The first goes through every layer, however thin. No step called "backend" or "database". A trial with a few real people may be a step of its own, without features and with a check. A feature's check must be possible in its own step.
+- **Promises** come from question 4, and each names the step that must prove it and the features it is about (`for`).
+- **Screens and records** say what they show, hold and who may see them. The builder reads only the task list.
+- **Risks** are what would make the project pointless or impossible, not "delays". Each has the cheapest test, in the earliest step it threatens, before that step is built. When the test needs what the step builds, such as ten real loans, set its `when` to `after`.
 
 ## 4. Draw the sides it needs
 
@@ -44,28 +53,34 @@ Scope and Roadmap always, the others only when their line is true. Six at most. 
 
 | Diagram | Draw it when | What it shows |
 |---|---|---|
-| **Scope** | always | A zone for the people and what they want, one for the first version with a card per feature, one for later and never with the reason, one for what it rests on: outside services and assumptions. Chips: goal, success, deadline. The promises in a table |
+| **Scope** | always | A zone for the people and what they want, one for the first version with a card per feature, one for later and never with the reason, one for what it rests on: outside services and assumptions. Chips: goal, success, deadline. The promises in a table, word for word |
 | **Journeys** | people hand work to each other, or a step can go wrong | `d.lanes` with a lane per person and one for the system, for the main journey. What happens on a no, and when it fails. A second journey only if it shares few steps |
 | **Screens** | it has a screen | A card per screen with what is on it and the one main action. Arrows are what the person presses. Also what an empty, loading and failed screen says, in a table |
 | **Data** | it stores something | The records, arrows that mean "points to", who owns each. A table: who may see it, how long it is kept, what happens when it is deleted |
-| **Architecture** | there is a real choice, or an outside service | Follow [design.md](design.md) from step 3 on and save it with the mode `design` and `decisions.py`. Put its number in the plan as `decision`. Only one sane way? Draw that way, and one line on why |
-| **Roadmap** | always | A zone per step in order, with its features and "after it, you can ...". Risks in red in the step that tests them. A table: step, what proves it is done, size as small, medium or large. Weeks only when the user told you who builds it |
+| **Architecture** | there is a real choice, or an outside service | Follow [design.md](design.md) from step 3 on and save it with the mode `design` and `decisions.py`. Its choice names what to build with and where it runs, in words a builder can search for. Save the decision before its picture, and put its number in the plan as `decision`. Only one sane way? Draw that way, and one line on why |
+| **Roadmap** | always | A zone per step in order, with its features and "after it, you can ...". Risks in red in the step that tests them. A step without features gets its check on a card. A table: step, what proves it is done, size as small, medium or large. Weeks only when the user told you who builds it |
 
 **Solid means the user said or agreed to it. Dashed means it is your suggestion.** Say so in the subtitle, together with "nothing is built yet". So a card's proof is:
 
-- `- Book a visit => from you: 24 Dec, answer 2`, solid
+- `- Book a visit => from you: 24 Dec, answer 2`, solid. `proof.py` prints that answer: does it really say this?
 - `- Reminder the day before => planned: missed visits are the clinic's main cost`, dashed
 - `- About 40 visits a day => assumed: two doctors, 20 each`, dashed
 
+The whole card must be theirs. When you add a detail of your own, draw it dashed or leave the detail out. Tables have no dashed lines, so end a row that is your suggestion with "(suggestion)".
+
 Use the plan's exact names on the cards, and put a feature's id in the card's tag (`k="F1"`). When a card has more behind it in another diagram, end its text with that number, such as "See ABC-03". Colours keep their meaning from style.md.
 
-When all are saved, run `blueprint.py` again. It names what no diagram shows: add it, or take it out of the plan.
+When all are saved, run `blueprint.py` again. It names what no diagram shows, what a diagram still shows although the plan changed, and which were saved before the last change. Fix all three.
 
 ## 5. Agree, then hand over
 
 In the report, lead with the first version in one sentence and what you left out. List your assumptions as numbered questions they can answer with a word.
 
-After they agree: set `agreed`, turn the cards they agreed to solid, and save again under the same numbers. Then offer the task list. On a yes, write it into the project with `blueprint.py tasks docs/plans/YYYY-MM-DD-first-version.md`. Every task has its check, so any agent or developer can go on from that file alone. Building is a separate request.
+Ask about every choice of yours that they would notice or pay for: what is stored and for how long, outside services by name, costs. "Yes to all" covers only what you showed them.
+
+**Changes first.** A new name, a dropped feature or a new choice goes into the plan and the decision, then into every diagram. `project.py rename` when the project's name changes too.
+
+After they agree: add their words to `answers`, save the decision as `chosen` and then the plan as `agreed`. Turn the cards they agreed to solid (`from you: 24 Dec, agreed`), keep assumptions dashed, and save all of them again under the same numbers. Then offer the task list. On a yes, write it into the project with `blueprint.py tasks docs/plans/YYYY-MM-DD-first-version.md`. It refuses while a diagram is older than the plan. Every task has its check, so any agent or developer can go on from that file alone. Read it once as that person: could you start on the first thing to build? Send the page in `_Share` with it. Building is a separate request.
 
 **Once there is code,** the lookup marks these diagrams LOOK AGAIN. Compare as described for `refresh`, and tell the user which features were built differently.
 

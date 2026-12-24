@@ -64,11 +64,11 @@ class D:
         if c.get("k"):
             q=tw(c["k"],14)+18; m=x+w/2 if tag is None else x+tag+q/2; s.rect(m-q/2,y-14,q,25,st,"#ffffff",g=g); s.text(m,y-10.5,c["k"],14,tx,"center",g=g)
         return dict(id=i,x=x,y=y,w=w,h=h)
-    def row(s,cs,x,y,w,gap=36,col=None,h=0):
+    def row(s,cs,x,y,w,gap=36,col=None,h=0,dash=False):
         cw=(w-gap*(len(cs)-1))/len(cs);h=max([h]+[s.ch(c,cw)[3] for c in cs])
         r=[s.card(x+k*(cw+gap),y,cw,c,h) for k,c in enumerate(cs)]
         if col:
-            for p,q in zip(r,r[1:]): s.arrow([(p["x"]+cw+4,y+h/2),(q["x"]-4,y+h/2)],col,p["id"],q["id"])
+            for p,q in zip(r,r[1:]): s.arrow([(p["x"]+cw+4,y+h/2),(q["x"]-4,y+h/2)],col,p["id"],q["id"],dash)
         return r
     def zone(s,x,y,w,h,col,t,at,ic=None,note=None,off=0):
         st,_,tx,z=C[col]
@@ -76,8 +76,8 @@ class D:
         if ic: icon(s,ic,x+16+off,y+11,30,col,[f"z{s.n}"])
         tx0=x+off+(56 if ic else 18); s.text(tx0,y+13,t,20,tx)
         if note: s.text(tx0+tw(t,20)+18,y+16,note,16,"#757575")
-    def zrow(s,y,col,t,cs,arrow=None,ic=None,note=None,x=0,w=1560,gap=36,top=62):
-        at=len(s.e);r=s.row(cs,x+22,y+top,w-44,gap,arrow);h=top+r[0]["h"]+22
+    def zrow(s,y,col,t,cs,arrow=None,ic=None,note=None,x=0,w=1560,gap=36,top=62,dash=False):
+        at=len(s.e);r=s.row(cs,x+22,y+top,w-44,gap,arrow,dash=dash);h=top+r[0]["h"]+22
         s.zone(x,y,w,h,col,t,at,ic,note);return r,y+h
     def tree(s,y,col,t,q,br,ic="search",note=None,x=0,w=1560,after=None):
         """br: (label, card, card)"""
@@ -105,8 +105,8 @@ class D:
         for c,gap,t in [("blue",0,"Solid: the step to follow"),("red",1,"Dashed red: missing or not proven yet"),*extra]:
             s.rect(x,y,34,22,C[c][0],"#ffffff" if gap else C[c][1],strokeStyle="dashed" if gap else "solid");s.text(x+44,y+1,t,16,"#757575");x+=44+tw(t,16)+36
         s.text(1560,y+1,"____ = fill in together with your colleague",16,"#757575","right")
-    def lanes(s,y,L,steps,cols,x=0,w=1560,lw=150):
-        """L: (name,color,icon); steps: dict(l,c,card,to=[(idx,label)])"""
+    def lanes(s,y,L,steps,cols,x=0,w=1560,lw=150,dash=False):
+        """L: (name,color,icon); steps: dict(l,c,card,to=[(idx,label)]). dash=True: an arrow from or to a dashed card is dashed too"""
         at=len(s.e);cw0=(w-lw-10)/cols;cw=cw0-40;Y=y;tops=[]
         for li,(nm,col,ic) in enumerate(L):
             h=max([s.ch(k["card"],cw)[3] for k in steps if k["l"]==li]+[90])+44;tops.append((Y,h));Y+=h+10
@@ -119,16 +119,16 @@ class D:
             ty,h=tops[k["l"]];H=s.ch(k["card"],cw)[3];R.append(s.card(x+lw+10+k["c"]*cw0+14,ty+(h-H)/2+3,cw,k["card"],tag=14))
         for n,k in enumerate(steps):
             for t in k.get("to",[]):
-                j,lab,dx=(t,None,0) if isinstance(t,int) else (tuple(t)+(0,))[:3];a,b=R[n],R[j];col=k["card"].get("c","blue")
+                j,lab,dx=(t,None,0) if isinstance(t,int) else (tuple(t)+(0,))[:3];a,b=R[n],R[j];col=k["card"].get("c","blue");da=dash and bool(k["card"].get("gap") or steps[j]["card"].get("gap"))
                 ay=a["y"]+a["h"]/2;by=b["y"]+b["h"]/2;bx=b["x"]+b["w"]/2+dx;ax=a["x"]+a["w"]/2
                 if k["l"]==steps[j]["l"]:
-                    s.arrow([(a["x"]+a["w"]+4,ay),(b["x"]-4,ay)],col,a["id"],b["id"])
+                    s.arrow([(a["x"]+a["w"]+4,ay),(b["x"]-4,ay)],col,a["id"],b["id"],da)
                     if lab: s.text((a["x"]+a["w"]+b["x"])/2,ay-22,lab,14,C[col][2],"center")
                 elif k["c"]==steps[j]["c"]:
-                    dn=by>ay;ax+=dx;s.arrow([(ax,a["y"]+a["h"]+4 if dn else a["y"]-4),(ax,b["y"]-4 if dn else b["y"]+b["h"]+4)],col,a["id"],b["id"])
+                    dn=by>ay;ax+=dx;s.arrow([(ax,a["y"]+a["h"]+4 if dn else a["y"]-4),(ax,b["y"]-4 if dn else b["y"]+b["h"]+4)],col,a["id"],b["id"],da)
                     if lab: s.text(ax+10,(a["y"]+a["h"]+b["y"])/2-9 if dn else (b["y"]+b["h"]+a["y"])/2-9,lab,14,C[col][2])
                 else:
-                    dn=by>ay;s.arrow([(a["x"]+a["w"]+4,ay),(bx,ay),(bx,b["y"]-4 if dn else b["y"]+b["h"]+4)],col,a["id"],b["id"])
+                    dn=by>ay;s.arrow([(a["x"]+a["w"]+4,ay),(bx,ay),(bx,b["y"]-4 if dn else b["y"]+b["h"]+4)],col,a["id"],b["id"],da)
                     if lab: s.text(a["x"]+a["w"]+12,ay-22,lab,14,C[col][2])
         return Y-10
     def save(s,path):

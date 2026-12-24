@@ -23,7 +23,7 @@ d.save("ABC-05.excalidraw")
 - Steps that can fail: `d.gates` puts a red card under each step, as in the kit's README.
 - For a free layout place cards with `d.card(x, y, w, K(...), h)`, then draw the zone behind them: `at = len(d.e)` before the cards, `d.zone(x, y, w, h, colour, title, at, icon)` after.
 - `d.link(a, b, colour, "label", at)` joins two cards with a straight arrow. `at` is its x, or its y when they are side by side. For bends use `d.arrow([(x, y), ...], colour, a["id"], b["id"])` and stop 4 px before a card.
-- `d.link(..., dash=True)` and `d.arrow(..., dash=True)` draw a connection that is planned or not confirmed. Give every `d.arrow` between cards both ids, or its proof can't be checked.
+- `d.link(..., dash=True)` and `d.arrow(..., dash=True)` draw a connection that is planned or not confirmed. So do `d.zrow(..., dash=True)`, and `d.lanes(..., dash=True)` for the arrows from or to a dashed card. Give every `d.arrow` between cards both ids, or its proof can't be checked.
 - `K(..., gap=True)` is dashed: missing, planned, switched off or not confirmed. Say which in the card.
 - Missing icon? Take the closest one. Changes inside the kit are lost at the next update.
 

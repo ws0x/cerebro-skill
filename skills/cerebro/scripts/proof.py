@@ -2,7 +2,7 @@
 
 python -I proof.py ABC-05.md
 
-Read it like a stranger: does this line really show that? Files without a line number are only named. Give them one.
+Read it like a stranger: does this line, or this answer of the user, really show that? Files without a line number are only named. Give them one.
 """
 import pathlib
 import re
@@ -35,7 +35,9 @@ def shown(root, proof):
 def main():
     if len(sys.argv) != 2:
         sys.exit(__doc__)
-    root, _ = s.here()
+    root, repo = s.here()
+    code = s.find(s.notes(), root, repo) if s.DIAGRAMS and s.NOTES.is_dir() else None
+    told = list((s.blueprint(code).get("answers") or {}).items()) if code else []
     try:
         proof = s.read_proof(pathlib.Path(sys.argv[1]).read_text(encoding="utf-8-sig"))
     except OSError as e:
@@ -46,6 +48,8 @@ def main():
         bad += bool(why)
         print(f"\n{title}" + (f"\n  WEAK: {why}" if why else ""))
         print("\n".join("  " + x for x in shown(root, line)) or "  " + line)
+        for n in s.answers(line) if told and line.lower().startswith("from you") else []:
+            print(f"  answer {n}: {' '.join(told[n - 1])}" if 1 <= n <= len(told) else f"  there is no answer {n}")
     sys.exit(bad > 0)
 
 
