@@ -50,7 +50,7 @@ How the code should be divided is `structure` too: it draws today, target and th
 - **Nothing asked:** look at the project, suggest the 2 to 4 diagrams worth having with one reason each, and wait for a pick.
 - **`all`:** every Understand mode with something real to show, except `change`. A small tool may deserve one diagram. Never pad.
 - **`list`:** show what the script printed as a short table, and stop.
-- **`refresh`:** take the diagrams marked LOOK AGAIN or "new beside them" and read what changed. Redraw one only if a card or arrow is wrong or missing, and say which were still right.
+- **`refresh`:** take the diagrams marked LOOK AGAIN or "new beside them" and read what changed. Redraw one only if a card or arrow is wrong or missing, and say which were still right. For a plan, look for each planned card in the new code: built becomes solid with its file as proof, built differently is drawn as it is and named in your report, not built stays dashed.
 - **Plain words:** match the question. "How does login work" is `lifecycle`, "is this well built" is `audit`, "should we add a queue" is `design`. Between two: mostly people and approvals is `business`, mostly one request through the code is `lifecycle`.
 - **A small question** with a short answer gets the short answer. Offer the diagram.
 - **A diagram for this question exists:** update it under its own number. Copy its `ABC-NN.py` and `ABC-NN.md` from the proof folder to `TEMP`, read both, and change only what is no longer true, so the layout stays. Line numbers move: run `proof.py` on the old proof too. Without a script, draw it anew once. Old proof files may lack lines for arrows.

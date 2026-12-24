@@ -2,7 +2,7 @@
 
 **Understand, judge and design software projects as hand-drawn diagrams, with proof behind every box.**
 
-Cerebro is a skill for [Claude Code](https://claude.com/claude-code). Ask a question about your project in plain words. It reads the code, draws the answer as a real, editable [Excalidraw](https://excalidraw.com) file, and saves it with a number and a name you will recognise.
+Cerebro is a skill for [Claude Code](https://claude.com/claude-code). It can be installed in Codex and Google Antigravity too. Ask a question about your project in plain words. It reads the code, draws the answer as a real, editable [Excalidraw](https://excalidraw.com) file, and saves it with a number and a name you will recognise.
 
 ![Map of Cerebro's modes: understand, judge, decide, check, refresh](docs/mode-map.png)
 
@@ -62,6 +62,17 @@ The drawing engine is included. There are no packages to install and no accounts
 | Node.js | Only for the install command above |
 
 The scripts and the preview are tested on Windows, macOS and Ubuntu. Real projects have been drawn on Windows only so far.
+</details>
+
+<details>
+<summary><b>Use it in Codex or Antigravity</b></summary>
+
+Both read `.agents/skills` in your home folder. If the install command didn't put Cerebro there, copy the folder `skills/cerebro` into it. Use a real copy: Antigravity ignores links to folders.
+
+- **Codex:** type `$cerebro` instead of `/cerebro`.
+- **Antigravity:** name Cerebro in your message. With very many skills installed it leaves some out to save room. If it doesn't know Cerebro, turn off plugins you don't use.
+
+Start a new chat after installing. Most real use so far has been in Claude Code.
 </details>
 
 <details>
