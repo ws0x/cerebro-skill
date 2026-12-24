@@ -11,10 +11,14 @@ A stricter `blueprint`, after testing it with plans that should have failed.
 - **Three more questions before you agree:** why isn't what exists enough, who looks after it and what does it cost, and after which step do real people use it?
 - **It plays the idea back** in a few lines before it draws
 - The task list starts with how it is today and with the assumptions, tests that lost data can be brought back, and says how to use it
-- `blueprint.py tasks NEW.md OLD.md`: when the plan changes, finished tasks stay ticked, and finished work that the change touches is named
+- `blueprint.py tasks NEW.md OLD.md`: when the plan changes, a finished task stays ticked only while its screens, records and the way it is built stay the same. The others say "done before" and why, and built work that was dropped becomes a task to take out
+- **A yes counts for the plan it was given to.** After a change, a newer answer must say yes. "No changes, go ahead" now counts as a yes, and "Show me again first" doesn't
+- "Call it voice group everywhere, not voice" is followed up in every drawing, and a card that misses one of its features is named
+- What makes a record or corrects it becomes a task when no feature does it
+- Shorter questions: each asks one thing
 - The school example has what it lacked: what happens when the day changes, and who looks after the tool
 
-A plan agreed with 1.1.0 needs the new answers before it becomes a task list. The script names them.
+A plan agreed with 1.1.0 needs the new answers before it becomes a task list. The script names them. The task list also needs at least one drawing now.
 
 ## 1.1.0 (24 December 2026)
 

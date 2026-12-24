@@ -39,13 +39,13 @@ Written 2026-12-24 from the Cerebro blueprint TRP, agreed 2026-12-24. Diagrams: 
 **Person:** Parent, wants to say yes or no without a paper slip
 **Person:** Parent without email, wants their yes to count as much as anyone's
 **Person:** Parent who reads another language, wants to understand what they say yes to
-**Screen:** Outing form (F1, F9): place, day, cost, last day to answer and the classes that go. Main action: Send to the parents. Later also: change the day, or call it off. When empty or failing it says: 'Fill in place, day and last day.' Some emails failed: '3 emails were not sent. Send again'
-**Screen:** Class list (F2): a row for each child with class and one or two parents' emails. Main action: Paste a class. When empty or failing it says: 'No children yet. Paste a class.' A bad row: 'Row 7 has no class. Nothing was saved'
-**Screen:** Yes or no (F3): the child's first name, place, day, cost, and two big buttons. Main action: Yes or No. When empty or failing it says: 'This link does not work. Call the teacher.' Not saved: 'Press again, or call the teacher.'
-**Screen:** Who is missing (F4, F6): all children of an outing, no answer first, then 'parents disagree', then no, then yes, with counts. Main action: Remind. Also a button to the bus list. When empty or failing it says: 'No outings yet. Make the first one.' Failed: 'Try again, or use your last printed list'
-**Screen:** Answer for a parent (F5): a child, an outing, yes or no, and how the teacher heard it: phone, paper or in person. Main action: Save the answer. When empty or failing it says: 'Choose a child.' Failed: 'Not saved. Write it on paper and try again'
-**Screen:** Bus list (F7): outing, day and only the children with a yes, on one A4 page. Main action: Print. When empty or failing it says: 'Nobody has a yes yet.' Failed: 'Use your last printed list'
-**Screen:** Bus is late (F14): on the teacher's phone: today's outing, one line to type, and who has no email. Main action: Send to all parents. When empty or failing it says: 'No outing today.' No signal: 'Not sent. Your text is kept: press again'
+**Screen:** Outing form (F1, F9): place, day, cost, last day to answer and the classes that go. Main action: Send to the parents. Later also: change the day, or call it off. When empty or failing it says: 'Fill in place, day and last day.' Some emails failed: '3 emails were not sent. Send again'. Who can open it: signed-in teachers only
+**Screen:** Class list (F2): a row for each child with class and one or two parents' emails. Main action: Paste a class. When empty or failing it says: 'No children yet. Paste a class.' A bad row: 'Row 7 has no class. Nothing was saved'. Who can open it: signed-in teachers only
+**Screen:** Yes or no (F3): the child's first name, place, day, cost, and two big buttons. Main action: Yes or No. When empty or failing it says: 'This link does not work. Call the teacher.' Not saved: 'Press again, or call the teacher.'. Who can open it: whoever has that child's link, without signing in
+**Screen:** Who is missing (F4, F6): all children of an outing, no answer first, then 'parents disagree', then no, then yes, with counts. Main action: Remind. Also a button to the bus list. When empty or failing it says: 'No outings yet. Make the first one.' Failed: 'Try again, or use your last printed list'. Who can open it: signed-in teachers only
+**Screen:** Answer for a parent (F5): a child, an outing, yes or no, and how the teacher heard it: phone, paper or in person. Main action: Save the answer. When empty or failing it says: 'Choose a child.' Failed: 'Not saved. Write it on paper and try again'. Who can open it: signed-in teachers only
+**Screen:** Bus list (F7): outing, day and only the children with a yes, on one A4 page. Main action: Print. When empty or failing it says: 'Nobody has a yes yet.' Failed: 'Use your last printed list'. Who can open it: signed-in teachers only
+**Screen:** Bus is late (F14): on the teacher's phone: today's outing, one line to type, and who has no email. Main action: Send to all parents. When empty or failing it says: 'No outing today.' No signal: 'Not sent. Your text is kept: press again'. Who can open it: signed-in teachers only
 **Record:** Outing (F1): place, day, cost, last day to answer, classes. Belongs to the school. Kept until the summer holidays, then deleted. Seen by teachers, and the parents of its classes. Made by: F1. Wrong or called off: the teacher changes the day or calls it off, F1: every parent gets a new email, and a yes for the old day no longer counts
 **Record:** Child (F2): first name, last name, class. Nothing about health. Belongs to the school. Kept until the summer holidays, then deleted. Seen by teachers. A parent sees only their own child's first name. Made by: F2. Wrong or called off: the teacher changes or removes one row of the class list, F2
 **Record:** Parent contact (F1, F2, F6, F14): the child it belongs to and an email, or 'no email'. Belongs to the school. Kept until the summer holidays, then deleted. Seen by teachers only. Made by: F2. Wrong or called off: the teacher changes the email, F2, and the old link stops working
@@ -67,44 +67,48 @@ After it: a teacher sends an outing to one class, parents answer on their phone,
 - [ ] R8. Teacher: Send an outing to the parents (F1) → check: Send an outing to a class of three test children: each of their parents gets one email with place, day, cost and last day to answer, and a parent from another class gets none
 - [ ] R9. Parent: Say yes or no to an outing (F3) → check: Open the link from the email on a phone, press No, open it again and press Yes: the teacher sees one answer, Yes, with day and time
 - [ ] R10. Teacher: See who hasn't answered (F4) → check: With one yes, one no and one silent child, the silent child stands on top as 'no answer' and the counts say 1, 1, 1
-- [ ] R11. Gmail is down → check: The teacher sees which parents got no email and can press Send again. Nobody gets it twice, and answers already given stay
-- [ ] R12. Google Workspace is down → check: Pages don't open and say nothing was saved. The teacher takes answers by phone, and the last printed bus list still holds
-- [ ] R13. Always true: A parent's link shows only their own child → check: Change one letter in a link: the page says the link does not work and names no child
+- [ ] R11. A wrong Outing, or one that is called off: the teacher changes the day or calls it off, F1: every parent gets a new email, and a yes for the old day no longer counts → check: put a mistake in, correct it in just this way, and no page or list shows the mistake any more
+- [ ] R12. A wrong Child, or one that is called off: the teacher changes or removes one row of the class list, F2 → check: put a mistake in, correct it in just this way, and no page or list shows the mistake any more
+- [ ] R13. A wrong Parent contact, or one that is called off: the teacher changes the email, F2, and the old link stops working → check: put a mistake in, correct it in just this way, and no page or list shows the mistake any more
+- [ ] R14. Gmail is down → check: The teacher sees which parents got no email and can press Send again. Nobody gets it twice, and answers already given stay
+- [ ] R15. Google Workspace is down → check: Pages don't open and say nothing was saved. The teacher takes answers by phone, and the last printed bus list still holds
+- [ ] R16. Always true: A parent's link shows only their own child → check: Change one letter in a link: the page says the link does not work and names no child
 
 ## Step 2: Every family can answer
 
 After it: families without email or with another language are counted too, and silent families get a reminder
 
-- [ ] R14. Teacher: Write down an answer for a parent (F5) → check: The teacher puts in a yes for a child without email: the list shows Yes with 'by phone' and the day
-- [ ] R15. Teacher: Remind the parents who are missing (F6) → check: With one answered and one silent family, press Remind: only the silent family gets an email
+- [ ] R17. Teacher: Write down an answer for a parent (F5) → check: The teacher puts in a yes for a child without email: the list shows Yes with 'by phone' and the day
+- [ ] R18. Teacher: Remind the parents who are missing (F6) → check: With one answered and one silent family, press Remind: only the silent family gets an email
+- [ ] R19. A wrong Answer, or one that is called off: the parent opens the link again, F3, or calls the teacher, F5. The newest counts → check: put a mistake in, correct it in just this way, and no page or list shows the mistake any more
 
 ## Step 3: A safe bus list
 
 After it: the teacher goes to the forest with two papers: who may come, and the allergy list
 
-- [ ] R16. Teacher: Print the bus list (F7) → check: With one yes, one no, one silent child and one child whose parents disagree, the printed list holds only the first child
-- [ ] R17. Teacher: Take the allergy list on paper (F8, by hand, nothing to build) → check: On the morning of the outing the teacher holds the paper list, and after it the paper is destroyed
-- [ ] R18. Teacher: Collect the money in an envelope (F9, by hand, nothing to build) → check: The email names the amount and says 'cash in an envelope', and nothing in the tool asks for a card
-- [ ] R19. Always true: No child is on the bus list without a yes from home → check: Print the list for a class with a yes, a no and a silent child: only the yes is on it
-- [ ] R20. Always true: No health information is in this tool → check: Go through every page, email and table: nothing asks for or shows health information, and the outing form says not to write any
-- [ ] R21. Always true: One no keeps a child off the bus list until the teacher has settled it → check: One parent says yes and the other no, in both orders: both times the teacher sees 'parents disagree' and the child is not on the list
-- [ ] R22. Always true: A yes counts only for the day it was given for → check: Say yes, then move the outing to another day: the child leaves the bus list and the parent gets a new email. A new yes brings the child back
+- [ ] R20. Teacher: Print the bus list (F7) → check: With one yes, one no, one silent child and one child whose parents disagree, the printed list holds only the first child
+- [ ] R21. Teacher: Take the allergy list on paper (F8, by hand, nothing to build) → check: On the morning of the outing the teacher holds the paper list, and after it the paper is destroyed
+- [ ] R22. Teacher: Collect the money in an envelope (F9, by hand, nothing to build) → check: The email names the amount and says 'cash in an envelope', and nothing in the tool asks for a card
+- [ ] R23. Always true: No child is on the bus list without a yes from home → check: Print the list for a class with a yes, a no and a silent child: only the yes is on it
+- [ ] R24. Always true: No health information is in this tool → check: Go through every page, email and table: nothing asks for or shows health information, and the outing form says not to write any
+- [ ] R25. Always true: One no keeps a child off the bus list until the teacher has settled it → check: One parent says yes and the other no, in both orders: both times the teacher sees 'parents disagree' and the child is not on the list
+- [ ] R26. Always true: A yes counts only for the day it was given for → check: Say yes, then move the outing to another day: the child leaves the bus list and the parent gets a new email. A new yes brings the child back
 
 ## Step 4: Parents know when the bus is late
 
 After it: the teacher tells all parents of the children on the bus, from a phone, in one go
 
-- [ ] R23. Find out first: There may be no signal where the bus is late, so the message comes too late to help. → check: On the next drive home, note on a phone where the signal comes back
-- [ ] R24. Teacher: Tell all parents the bus is late (F14) → check: Type 'late, 17:30' on a phone and press Send: every parent of a child on the bus list gets one email, a parent of a child who stayed home gets none, and the teacher sees the families without email to call
-- [ ] R25. Before real people use it: a lost Outing can be brought back → check: delete a test one, bring it back from a copy, and the rest is unchanged
+- [ ] R27. Find out first: There may be no signal where the bus is late, so the message comes too late to help. → check: On the next drive home, note on a phone where the signal comes back
+- [ ] R28. Teacher: Tell all parents the bus is late (F14) → check: Type 'late, 17:30' on a phone and press Send: every parent of a child on the bus list gets one email, a parent of a child who stayed home gets none, and the teacher sees the families without email to call
+- [ ] R29. Before real people use it: a lost Outing can be brought back → check: delete a test one, bring it back from a copy, and the rest is unchanged
 
 ## Step 5: Try it with one real outing
 
 After it: one class goes on a small real outing without a single paper slip
 
-- [ ] R26. Try it with one real outing → check: Before 20 April 2027 one class of real parents answers a real outing, and the teacher names every silent family without going to the gate
-- [ ] R27. Nothing is kept too long: Outing (until the summer holidays, then deleted), Child (until the summer holidays, then deleted), Parent contact (until the summer holidays, then deleted), Answer (until the summer holidays, then deleted) → check: a test entry past its time is gone everywhere, also from lists and copies
-- [ ] R28. The approach was kept → check: for each 'Must be built so that' above, name the file and line that does it
+- [ ] R30. Try it with one real outing → check: Before 20 April 2027 one class of real parents answers a real outing, and the teacher names every silent family without going to the gate
+- [ ] R31. Nothing is kept too long: Outing (until the summer holidays, then deleted), Child (until the summer holidays, then deleted), Parent contact (until the summer holidays, then deleted), Answer (until the summer holidays, then deleted) → check: a test entry past its time is gone everywhere, also from lists and copies
+- [ ] R32. The approach was kept → check: for each 'Must be built so that' above, name the file and line that does it
 
 ## Once it is in use
 
