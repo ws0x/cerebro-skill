@@ -171,6 +171,19 @@ def words(text):
     return quoted + re.split(r"[\s,;`]+", re.sub(r"`[^`]*`", " ", text))
 
 
+def rows(data):
+    """The lines of a file as an editor counts them."""
+    return (data[:-1] if data.endswith(b"\n") else data).decode("utf-8", "replace").split("\n") if data else []
+
+
+def spans(text, path):
+    """The line numbers a proof line gives for this path: 'a.ts:3-5' or 'a.ts lines 3, 7 to 9'."""
+    out = [(int(a), int(b or a)) for a, b in re.findall(r"(?<![\w/.-])" + re.escape(path) + r"`?:(\d+)(?:-(\d+))?", text)]
+    for said in re.findall(r"(?<![\w/.-])" + re.escape(path) + r"`?\s+lines?\s+(\d+(?:(?:\s*(?:,|-|to|and)\s*)+\d+)*)", text):
+        out += [(int(a), int(b or a)) for a, b in re.findall(r"(\d+)(?:\s*(?:-|to)\s*(\d+))?", said)]
+    return out
+
+
 def cited(text, root):
     """The files, folders and mistakes in a proof line. A path that is not there, or a line past the end, is a mistake."""
     files, folders, wrong = [], [], []
@@ -186,11 +199,9 @@ def cited(text, root):
             here = root / path
             if here.is_file() and (inside or re.search(r"[.A-Z]", path)):
                 files.append(path)
-                said = [int(n) for n in m.groups()[1:] if n]
-                if after := re.search(re.escape(path) + r"`?\s+lines?\s+(\d+(?:(?:\s*(?:,|-|to|and)\s*)+\d+)*)", text):
-                    said += map(int, re.findall(r"\d+", after.group(1)))
-                if said and max(said) > here.read_bytes().count(b"\n") + 1:
-                    wrong.append(f"{path} has no line {max(said)}")
+                said = [int(n) for n in m.groups()[1:] if n] + [n for span in spans(text, path) for n in span]
+                if said and max(said) > (last := len(rows(here.read_bytes()))):
+                    wrong.append(f"{path} has no line {max(said)}, it ends at {last}")
                 break
             if inside and here.is_dir():
                 folders.append(path.rstrip("/") + "/")
@@ -203,6 +214,10 @@ def cited(text, root):
     return files, folders, wrong
 
 
+# never opened, not even to confirm one harmless value. Examples without real values are fine
+SECRET = re.compile(r"(^|/)(\.env(?![^/]*(example|sample|template|dist))[^/]*|[^/]*\.(pem|key|p12|pfx|keystore|jks|ppk|tfstate|tfstate\.backup|tfvars|tfvars\.json|kdbx)|id_(rsa|dsa|ecdsa|ed25519)"
+                    r"|credentials[^/]*|secrets?\.[^/]*|wp-config\.php|\.npmrc|\.pypirc|\.netrc|\.pgpass|\.htpasswd|\.git-credentials|kubeconfig|local\.properties|[^/]*service[-_]?account[^/]*\.json)$", re.I)
+DOC = re.compile(r"\.(md|mdx|txt|rst|adoc)$", re.I)
 PLANS = ("design", "blueprint")  # the modes that draw what is not built yet
 DATE = re.compile(r"\b\d{4}-\d\d-\d\d\b|\b\d{1,2} (?:Jan|Feb|Mar|Apr|May|Jun|Jul|Aug|Sep|Oct|Nov|Dec)[a-z]*\b(?: \d{4})?")
 OPEN = re.compile(r"(planned|assumed|not confirmed)\s*:\s*", re.I)  # not a fact yet, so it is drawn dashed
@@ -218,6 +233,12 @@ def weak(proof, root, others=()):
         return "; ".join(wrong)
     if m := OPEN.match(proof):
         return None if len(proof[m.end():].split()) >= 3 else f"'{m.group(1).lower()}:' needs its reason"
+    if files and not folders and not DATE.search(proof):
+        if all(SECRET.search(f) and not is_code(f) for f in files):
+            return f"{files[0]} holds keys and is never opened, so it can't show this. Name the code that uses it"
+        places = [(f, span) for f in files for span in spans(proof, f)]
+        if places and len({f for f, _ in places}) == len(set(files)) and not any(line.strip() for f, (a, b) in places for line in rows((root / f).read_bytes())[a - 1:b]):
+            return f"line {places[0][1][0]} of {places[0][0]} is empty"
     if files or folders:
         return None
     if proof.lower().startswith("same as "):
@@ -358,6 +379,70 @@ def outdated(root, diagram, proof_text=""):
     return "its files are unchanged" + (f", but new beside them: {some(aside)}" if aside else "")
 
 
+def quotes(root, proof_text, read=None):
+    """A fingerprint of every cited line and its neighbours: {title: [[path, first, last, lines, before, after]]}. No words of the code, because drawings get shared."""
+    read, seen, out = read or (lambda path: (root / path).read_bytes() if (root / path).is_file() else None), {}, {}
+    for title, proof in read_proof(proof_text).items():
+        for path in dict.fromkeys(w for w in cited(proof, root)[0]):
+            if SECRET.search(path):
+                continue
+            if path not in seen:
+                seen[path] = None if (data := read(path)) is None else [thumb(x) for x in rows(data)]
+            for a, b in spans(proof, path):
+                if (all_ := seen[path]) is not None and 0 < a <= b <= len(all_):
+                    out.setdefault(title, []).append([path, a, b, all_[a - 1:b], all_[max(0, a - 4):a - 1], all_[b:b + 3]])
+    return out
+
+
+def thumb(line):
+    return hashlib.sha256(" ".join(line.split()).encode()).hexdigest()[:10]
+
+
+def follow(root, saved):
+    """Where the cited lines are now: {title: [(path, (first, last), (first, last) or None)]}. None: they are gone or say something else."""
+    files, out = {}, {}
+    for title, places in saved.items():
+        for path, a, b, lines, before, after in places:
+            if path not in files:
+                files[path] = [thumb(x) for x in rows((root / path).read_bytes())] if (root / path).is_file() else []
+            now, best = files[path], []
+            for n in range(len(now) - len(lines) + 1):
+                if now[n:n + len(lines)] == lines:  # the same words can stand in two places: the neighbours tell which
+                    near = sum(x == y for x, y in zip(reversed(before), reversed(now[max(0, n - 3):n]))) + sum(x == y for x, y in zip(after, now[n + len(lines):n + len(lines) + 3]))
+                    best.append((near, n == a - 1, -abs(n - a + 1), n))
+            top = max(best) if best else None
+            out.setdefault(title, []).append((path, (a, b), (top[3] + 1, top[3] + len(lines)) if top else None))
+    return out
+
+
+def kept_lines(code, number, diagram, root):
+    """The fingerprints saved with a diagram. For one from an older Cerebro: from the commit it was drawn at, where that tells."""
+    path = NOTES / f"{code} proof" / f"{code}-{number}.lines.json"
+    if path.is_file():
+        return json.loads(path.read_text(encoding="utf-8"))
+    proof, commit, marks = path.with_name(f"{code}-{number}.md"), diagram.get("commit"), diagram.get("marks") or {}
+    if not proof.is_file() or not commit:
+        return {}
+
+    def then(name):
+        data = git_bytes("show", f"{commit}:{name}", cwd=root)
+        return data if data and marks.get(name) in (None, meaning(name, data)) else None  # drawn before a commit: nobody knows
+    return quotes(root, proof.read_text(encoding="utf-8"), then)
+
+
+def renumber(proof_text, moved):
+    """Write the new line numbers into a proof, for lines that only moved. moved: what follow() returned."""
+    out = []
+    for line in proof_text.split("\n"):
+        title, arrow, rest = line.lstrip("-* ").partition("=>")
+        for path, (a, b), to in moved.get(flat(title), []) if arrow else []:
+            if to and to != (a, b):
+                new = f"{to[0]}-{to[1]}" if b > a else str(to[0])
+                rest = re.sub(r"(?<![\w/.-])(" + re.escape(path) + rf"`?):{a}" + (rf"-{b}" if b > a else r"(?:-\d+)?") + r"(?![\d-])", lambda m: f"{m.group(1)}:\0{new}", rest, count=1)
+        out.append(line[:len(line) - len(line.lstrip("-* "))] + title + arrow + rest.replace("\0", "") if arrow else line)
+    return "\n".join(out)
+
+
 def flat(text):
     return re.sub(r"\s+", " ", text).strip().lower()
 
@@ -376,6 +461,11 @@ def shape(path):
     """What a person can see in a drawing. Excalidraw rewrites a file when it is only opened, so bytes prove nothing."""
     keep = ("type", "text", "x", "y", "width", "height", "strokeColor", "backgroundColor", "strokeStyle")
     return {e["id"]: [e.get(k) for k in keep] for e in json.loads(path.read_text(encoding="utf-8"))["elements"] if not e.get("isDeleted")}
+
+
+def title(e):
+    """What a card is called. A long name is broken to fit, and the kit keeps the whole one."""
+    return flat((e.get("customData") or {}).get("title") or e["text"])
 
 
 def boxes(elements):

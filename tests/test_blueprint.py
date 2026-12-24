@@ -4,8 +4,8 @@ from common import *
 env["CEREBRO_BROWSER"]="none";run("setup.py","folder",D)
 c,o=run("project.py","new","SHP","Corner Shop");ok("a folder without Git or code is enough",c==0 and "SHP (Corner Shop)" in o,o)
 c,o=run("blueprint.py");ok("nothing saved",c==0 and "No blueprint saved" in o,o)
-def save(p):
-    f=T/"plan.json";f.write_text(json.dumps(p) if not isinstance(p,str) else p,"utf-8");return run("blueprint.py","save",f)
+def save(p,n=""):
+    f=T/f"plan{n}.json";f.write_text(json.dumps(p) if not isinstance(p,str) else p,"utf-8");return run("blueprint.py","save",f)
 PLAN=dict(status="open",goal="Fewer phone orders",success=["half the orders come in online by March"],
   people=[dict(name="Buyer",wants="bread kept aside"),dict(name="Baker",wants="to know what to bake")],
   features=[dict(id="F1",who="Buyer",does="Order bread",when="first",check="an order appears in the list"),dict(id="F2",who="Baker",does="See the orders",when="first",check="two orders show the right total"),dict(id="F3",who="Buyer",does="Pay online",when="later",why="they pay at the counter today")],
@@ -18,11 +18,11 @@ for r in PLAN["screens"]: r["shows"]="the bread, and one button"
 PLAN["records"][0].update(holds="name and bread",seen_by="the shop",made_by="F1",changed_by="the buyer phones, and the baker crosses it out")
 for r in PLAN["screens"]: r["says"]="No orders yet"
 PLAN.update(instead=[dict(name="The phone",why_not="it rings all morning")],care="the baker's sister, 5 euro a month",live_from="Baking list")
-def but(change):
-    p=copy.deepcopy(PLAN);change(p);return save(p)
+def but(change,n=""):
+    p=copy.deepcopy(PLAN);change(p);return save(p,n)
 c,o=save(PLAN);ok("a good plan",c==0 and "Step 1: Ordering" in o and "Later: F3 Buyer: Pay online, because" in o and "Diagrams: none yet" in o and "LOOK" not in o,o)
 c,o=run("project.py");ok("project.py names it","Blueprint: open since" in o and "Fewer phone orders" in o,o)
-for name,change,says in [
+for (name,_,says),(c,o) in each([
   ("a feature nobody builds",lambda p:p["steps"].pop(),"F2 (See the orders): belongs to no step"),
   ("a feature built twice",lambda p:p["steps"][1]["features"].append("F1"),"belongs to 2 steps"),
   ("a later feature in a step",lambda p:p["steps"][1]["features"].append("F3"),"builds F3, which is not in the first version"),
@@ -76,10 +76,10 @@ for name,change,says in [
   ("agreed without asking what exists",lambda p:(p.pop("instead"),p.update(status="agreed",agreed_in=2)),"can't be agreed yet: what exists already"),
   ("answers that are not numbers",lambda p:p.update(heard=["2"]),"'heard' must be"),
   ("care that is not text",lambda p:p.update(care=["me"]),"'care' must be text"),
-  ("a person without a wish",lambda p:p["people"][0].pop("wants"),"people 1: 'wants' is empty")]:
-    c,o=but(change);ok(name,c!=0 and "NOT SAVED" in o and says in o and "Traceback" not in o,o)
-for name,p in [("a list",[1]),("not JSON","{"),("empty",{}),("numbers",dict(PLAN,goal=3,people=[3],success=[3]))]:
-    c,o=save(p);ok("refused calmly: "+name,c!=0 and "NOT SAVED" in o and "Traceback" not in o,o)
+  ("a person without a wish",lambda p:p["people"][0].pop("wants"),"people 1: 'wants' is empty")],lambda n,x: but(x[1],n)):
+    ok(name,c!=0 and "NOT SAVED" in o and says in o and "Traceback" not in o,o)
+for (name,_),(c,o) in each([("a list",[1]),("not JSON","{"),("empty",{}),("numbers",dict(PLAN,goal=3,people=[3],success=[3]))],lambda n,x: save(x[1],n)):
+    ok("refused calmly: "+name,c!=0 and "NOT SAVED" in o and "Traceback" not in o,o)
 c,o=but(lambda p:(p["promises"][0].pop("for"),p["features"].extend(dict(id=f"F{i}",who="Buyer",does=f"Pay {i} in cash",when="first",check="the money is in the drawer",by_hand=True) for i in range(10,18)),p["steps"][1]["features"].extend(f"F{i}" for i in range(10,18))));ok("hand work doesn't count as building, and a loose promise is named",c==0 and "don't name their features in 'for'" in o and "An order is never lost" in o,o)
 c,o=but(lambda p:(p["features"][0].update(check="二人が同時に注文すると一人は断られる"),p["steps"][0].update(result="店主は注文を見る"),p["features"][1].update(does=p["features"][0]["does"],check="Bell rings"),p["steps"][1].update(name="Set up the server"),p.update(live_from="Set up the server"),p["risks"][0].update(risk="It takes too long.")));ok("odd but fair wording",c==0,o)
 c,o=but(lambda p:p.update(fixed=["mails come from info@bakery.example"]));ok("an address is refused",c!=0 and "email" in o,o)

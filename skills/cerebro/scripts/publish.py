@@ -4,6 +4,7 @@ python -I publish.py ABC 05 "Login Journey" lifecycle ABC-05.py ABC-05.md
 
 It runs the drawing script itself, so the script kept for the next update always makes the saved picture.
 A new number makes a new diagram. A used number updates that diagram and keeps the old one in _Archive.
+--read-again: you read the changed lines behind the cards it names, and the cards are still right.
 Edits the user made by hand are carried into the new version. Refuses when the layout check fails, a card or arrow
 has no real proof, something private shows, or a hand edit no longer fits. Only after the user agreed: --over-my-edits to lose their edits,
 --allow "exact text" to show one phone number, address or name.
@@ -40,7 +41,7 @@ def parts(elements, mode=""):
         if e.get("containerId"):
             name[e["containerId"]] = flat(e["text"])
         elif e["fontSize"] == 18 and (hit := [boxes[g] for g in e["groupIds"] if g in boxes]):
-            title = flat(e["text"])
+            title = s.title(e)
             twice += [title] if title in cards else []
             # a design may argue on a solid red card: a weakness is a reason, not a part
             cards[title] = hit[0]["strokeStyle"] == "dashed" or mode in s.PLANS and hit[0]["backgroundColor"] == "#ffc9c9"
@@ -67,7 +68,7 @@ def links(elements, proof, root):
     made = 0
     for e in elements:
         box = next((boxes[g] for g in e["groupIds"] if g in boxes), None) if e["type"] == "text" and e["fontSize"] == 18 else None
-        if not box or s.OPEN.match(line := proof.get(flat(e["text"]), "")):
+        if not box or s.OPEN.match(line := proof.get(s.title(e), "")):
             continue
         if files := [f for f in s.cited(line, root)[0] if f in there and f not in moved]:
             at = re.search(re.escape(files[0]) + r"`?(?::(\d+)(?:-(\d+))?|\s+lines?\s+(\d+)(?:\s*(?:-|to)\s*(\d+))?)", line)
@@ -100,6 +101,29 @@ def unproved(elements, proof, root, mode):
     return wrong, spare
 
 
+def stale(code, number, diagram, root, proof_text, elements):
+    """Cards and arrows with the same words and the same proof as in the saved version, though the lines behind them are not what they were."""
+    folder = s.NOTES / f"{code} proof"
+    was_proof, was_shape = folder / f"{code}-{number}.md", folder / f"{code}-{number}.shape.json"
+    if not diagram or not was_proof.is_file() or not was_shape.is_file():
+        return []
+    was, now = s.read_proof(was_proof.read_text(encoding="utf-8")), s.read_proof(proof_text)
+    words = {flat(v[1]) for v in json.loads(was_shape.read_text(encoding="utf-8")).values() if v[1]}
+    said, boxes = {}, s.boxes(elements)
+    for e in elements:
+        if e["type"] == "text" and (g := next((g for g in e["groupIds"] if g in boxes), None)):
+            said.setdefault(g, []).append(e)
+    new_words = {s.title(next(e for e in es if e["fontSize"] == 18)) for es in said.values() if any(e["fontSize"] == 18 for e in es) and any(flat(e["text"]) not in words for e in es)}
+    out = []
+    for title, places in s.follow(root, s.kept_lines(code, number, diagram, root)).items():
+        if now.get(title) != was.get(title) or title in new_words:
+            continue
+        for path, (a, b), to in places:
+            if to != (a, b):
+                out.append((title, f"{path}:{a}", to))
+    return out
+
+
 def main():
     ap = argparse.ArgumentParser()
     for a in ("code", "number", "purpose", "mode"):
@@ -108,6 +132,7 @@ def main():
     ap.add_argument("proof", type=pathlib.Path)
     ap.add_argument("--over-my-edits", action="store_true")
     ap.add_argument("--allow", action="append", default=[])
+    ap.add_argument("--read-again", action="store_true")
     a = ap.parse_args()
     s.need_folder()
     root, repo = s.here()
@@ -160,6 +185,13 @@ def main():
         wrong += s.unsaid(proof, plan) if plan else ["the plan behind this blueprint is not saved yet. Save it with blueprint.py first"]
     elif a.mode == "design" and plan.get("decision") == a.number:  # the architecture side of the same plan
         wrong += s.unsaid(proof, plan)
+    old = stale(a.code, a.number, recorded, root, proof_text, elements)
+    if moved := [f"'{t}': {at} is at line {to[0]} now" for t, at, to in old if to]:
+        wrong.append("the code moved under this proof. Run proof.py on your copy with --move, then look at each line again: " + "; ".join(moved[:6]) + (f" and {len(moved) - 6} more" if len(moved) > 6 else ""))
+    if changed := [f"'{t}' ({at})" for t, at, to in old if not to]:
+        if not a.read_again:
+            wrong.append("these lines say something else than when the picture was drawn, and their cards are still the same: " + ", ".join(changed[:8]) + (f" and {len(changed) - 8} more" if len(changed) > 8 else "")
+                         + ". Correct the cards. Only if you read the lines and the cards are still right, add --read-again")
     fine, said = draw.check(drawing)
     if not fine:
         wrong.append("the layout check fails:\n" + said[-1500:])
@@ -210,6 +242,7 @@ def main():
     s.write(baseline, json.dumps(plain, ensure_ascii=False))  # without their edits, so the next update finds them again
     s.write(baseline.with_name(f"{label}.md"), proof_text)
     s.write(baseline.with_name(f"{label}.py"), script_text)
+    s.write(baseline.with_name(f"{label}.lines.json"), json.dumps(s.quotes(root, proof_text), ensure_ascii=False))
     commit = s.git("rev-parse", "HEAD", cwd=root)
     rests = s.sources(root, proof_text, a.mode)
     note["diagrams"][a.number] = {"name": a.purpose, "mode": a.mode, "date": f"{now:%Y-%m-%d}", "commit": commit} | rests
@@ -220,6 +253,9 @@ def main():
         print(f"LOOK: {loose} arrows don't join two cards, so nobody checked their proof. Join them with d.link, or give d.arrow both ids.")
     if spare:
         print("LOOK: these proof lines match nothing in the drawing: " + ", ".join(spare[:8]))
+    docs = [t for t, p in proof.items() if t in cards and not s.OPEN.match(p) and not s.DATE.search(p) and (c := s.cited(p, root))[0] and not c[1] and all(s.DOC.search(f) for f in c[0])]
+    if docs:
+        print("LOOK: only a document says this, no code: " + ", ".join(docs[:8]))
     if a.mode == "design" and a.number not in s.decisions(a.code):
         print("LOOK: the decision is not saved yet, so nobody can resume it or check the build against it. See decisions.py.")
     if kept_edits:

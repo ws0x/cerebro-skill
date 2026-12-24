@@ -3,6 +3,7 @@
 python -I project.py                      the code, the diagrams so far, which may be out of date, and the next number
 python -I project.py new ABC "Project Name"
 python -I project.py new ABC "Project Name" --adopt    ABC files exist already and they are this project's
+python -I project.py right 05             you compared diagram 05 with the code and it is still right, so it isn't marked again. --read-again when lines it cites changed
 python -I project.py rename "New Name"                 changes the name here and in the file names, and says which pictures still show the old one
 """
 import os
@@ -97,6 +98,30 @@ elif sys.argv[1:2] == ["rename"]:
         share.update(code, note)
     if old := [f"{code}-{n}" for f in s.files(code) if (n := s.FILE.match(f.name).group(2)) in note["diagrams"] and s.flat(f": {was}, ") in s.flat(" ".join(e["text"] for e in s.json.loads(f.read_text(encoding="utf-8"))["elements"] if e["type"] == "text" and not e.get("isDeleted")))]:
         print(f"LOOK: inside the picture the title still says '{was}': {', '.join(old)}. Change it in their scripts, and save them again under the same numbers.")
+elif sys.argv[1:2] == ["right"]:
+    args = [a for a in sys.argv[2:] if a != "--read-again"]
+    if len(args) != 1 or not code or args[0] not in known[code]["diagrams"]:
+        sys.exit("Use, inside a project that has this diagram: project.py right 05")
+    number, d = args[0], known[code]["diagrams"][args[0]]
+    kept = s.NOTES / f"{code} proof" / f"{code}-{number}.md"
+    if not kept.is_file() or not any(s.FILE.match(f.name).group(2) == number for f in s.files(code)):
+        sys.exit(f"STOP: {code}-{number} has no file or no proof any more. Draw it again.")
+    text = kept.read_text(encoding="utf-8")
+    went = s.follow(root, s.kept_lines(code, number, d, root))
+    text = s.renumber(text, went)
+    proof = s.read_proof(text)
+    if bad := [f"'{t}': {why}" for t, p in proof.items() if (why := s.weak(p, root, {t for t, q in proof.items() if not q.lower().startswith("same as")}))]:
+        sys.exit("STOP: it is not right any more:\n" + "\n".join(f"- {b}" for b in bad[:12]))
+    lined = {f for places in went.values() for f, _, _ in places}
+    changed = [f"'{t}' ({f}:{a})" for t, places in went.items() for f, (a, _), to in places if not to]
+    changed += [f for f, m in (d.get("marks") or {}).items() if f not in lined and s.meaning(f, (root / f).read_bytes()) != m]
+    if changed and "--read-again" not in sys.argv:
+        sys.exit("STOP: what it cites says something else now: " + ", ".join(changed[:10]) + ". Read that. Is a card wrong? Draw it again. Is everything still right? Add --read-again")
+    s.write(kept, text)
+    s.write(kept.with_name(f"{code}-{number}.lines.json"), s.json.dumps(s.quotes(root, text), ensure_ascii=False))
+    d |= {"commit": s.git("rev-parse", "HEAD", cwd=root), "right": f"{time.strftime('%Y-%m-%d')}"} | s.sources(root, text, d.get("mode", ""))
+    s.save_note(code, known[code])
+    print(f"{code}-{number} is confirmed as still right today.")
 elif len(sys.argv) > 1:
     sys.exit(__doc__)
 
@@ -117,7 +142,7 @@ for n, d in sorted(note["diagrams"].items()):
     if n in there and (was := proof.with_name(f"{code}-{n}.shape.json")).is_file() and (did := s.edits(s.json.loads(was.read_text(encoding="utf-8")), s.shape(s.DIAGRAMS / there[n]))):
         by_hand.append(f"By hand: the user changed {code}-{n}: {'; '.join(did[:4])}{' ...' if len(did) > 4 else ''}")
     known = proof.read_text(encoding="utf-8") if proof.is_file() else ""
-    print(f"  {there.pop(n, d['name'] + '  (file is gone)')} | {d['mode']} | {d['date']} | commit {d['commit'][:7] or 'none'} | {s.outdated(root, d, known)}")
+    print(f"  {there.pop(n, d['name'] + '  (file is gone)')} | {d['mode']} | {d['date']}{', still right on ' + d['right'] if d.get('right') else ''} | commit {d['commit'][:7] or 'none'} | {s.outdated(root, d, known)}")
 for line in by_hand:
     print(line)
 for name in there.values():
