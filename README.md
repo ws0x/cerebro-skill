@@ -1,4 +1,4 @@
-<p align="center"><img src="docs/art/hero.svg" width="100%" alt="Cerebro. See how your software really works, and decide what to build next. An animated example: one sentence becomes 7 questions, 6 drawings and 28 tasks."></p>
+<p align="center"><img src="docs/art/hero.svg" width="100%" alt="Cerebro. See how your software really works, and decide what to build next. An animated example: one sentence becomes 7 questions, 6 drawings and 32 tasks."></p>
 
 <p align="center">
 <a href="https://github.com/ws0x/cerebro-skill/actions/workflows/test.yml"><img src="https://github.com/ws0x/cerebro-skill/actions/workflows/test.yml/badge.svg?branch=main" alt="Tests"></a>
@@ -153,7 +153,7 @@ You don't need code, a repository or a technical background. Open an empty folde
 </details>
 
 <details>
-<summary><b>See three of its 28 tasks</b></summary>
+<summary><b>See three of its 32 tasks</b></summary>
 <br>
 
 > **R3.** Find out first: The school may have only Microsoft accounts, and then this way of building does not work.<br>
@@ -162,7 +162,7 @@ You don't need code, a repository or a technical background. Open an empty folde
 > **R10.** Teacher: See who hasn't answered<br>
 > **Check:** With one yes, one no and one silent child, the silent child stands on top as "no answer" and the counts say 1, 1, 1
 >
-> **R19.** Always true: No child is on the bus list without a yes from home<br>
+> **R23.** Always true: No child is on the bus list without a yes from home<br>
 > **Check:** Print the list for a class with a yes, a no and a silent child: only the yes is on it
 
 [Read the whole task list](docs/blueprint/tasks.md)
@@ -223,7 +223,7 @@ Cerebro plans and checks. Building is your job, or your AI's. This is how they t
 |---|---|---|---|
 | **1. Plan** | `/cerebro blueprint: your idea` | Up to six drawings and one checked plan | You agree with the plan |
 | **2. Hand over** | *Write the task list* | A numbered list in your project | The first task is clear |
-| **3. Build** | *Build step 1 of the task list* | Something a person can use | Its checks pass. Plan changed? Ask for a new list: finished tasks stay ticked |
+| **3. Build** | *Build step 1 of the task list* | Something a person can use | Its checks pass. Plan changed? Ask for a new list: finished tasks stay ticked, and what the change touches is marked to check again |
 | **4. Compare** | `/cerebro refresh` | Planned boxes turn solid when their code exists | You know what was built differently |
 | **5. Look inside** | `/cerebro architecture lifecycle` | Drawings of the real thing, with proof | They match what you meant |
 | **6. Harden** | `/cerebro audit security` | Weak points, worst first | The "fix now" list is empty |
