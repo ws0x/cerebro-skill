@@ -38,6 +38,19 @@ for name,newer,want in [("a zone above, and another neighbour",C_(1,0,"Bb",y=300
     out,stuck=after(was,red(was,"b2"),newer);ok("a red box stays with its card: "+name,REDS(out)==want and not stuck,str((REDS(out),stuck)))
 out,stuck=after(was,red(was,"b2"),C_(1,0,"Aa",y=300)+C_(2,300,"Cc",y=300));ok("its card is gone, so it asks",not REDS(out) and bool(stuck),str(REDS(out)))
 out,stuck=after(was,C_(1,0,"Aa"),C_(1,0,"Aa",y=300)+C_(2,300,"Cc",y=300));ok("a new card keeps its box",{"b2","n2"}<=set(out),str(sorted(out)))
+# --- arrows, and a card that is only half there
+def Y_(n,x,to,a,b,y=50): return dict(R("y"+str(n),x,to-x,0,y,t="arrow"),points=[[0,0],[to-x,0]],startBinding={"elementId":a},endBinding={"elementId":b})
+def now_(es,user,newer): out,kept,stuck=carry.carry({e["id"]:s.look(e) for e in es},user,newer);return {e["id"]:e for e in out},stuck
+two=lambda a,b,y=0,x=300: C_(1,0,a,y=y)+C_(2,x,b,y=y)+[Y_(1,204,x-4,"b1","b2",y+50)];was=two("Aa","Bb");no=[e for e in was if e["id"]!="y1"]
+out,stuck=now_(was,no,two("Aa","Bb"));ok("a deleted arrow stays away","y1" not in out and not stuck,str(stuck))
+out,stuck=now_(was,no,two("Aa","Bb",300));ok("also when the row moved","y1" not in out and not stuck,str(stuck))
+out,stuck=now_(was,no,two("Bb","Cc"));ok("an arrow between other cards is another arrow","y1" in out,str(sorted(out)))
+out,stuck=now_(was,red(was,"y1"),two("Bb","Cc"));ok("and takes no colour from it",not REDS(out) and bool(stuck),str(REDS(out)))
+out,stuck=now_(was,red(was,"y1"),two("Aa","Bb",300,500));ok("a red arrow moves with its cards",REDS(out)==["y1"] and out["y1"]["points"][-1]==[292,0] and out["y1"]["y"]==350 and not stuck,str((stuck,out["y1"])))
+bent=[dict(e,points=[[0,0],[40,30],[92,0]],height=30) if e["id"]=="y1" else e for e in was];out,stuck=now_(was,bent,two("Aa","Bb",0,500));ok("one led another way by hand is asked about",bool(stuck),str(stuck))
+out,stuck=now_(was,bent,was);ok("and kept where nothing moved",len(out["y1"]["points"])==3 and not stuck,str(stuck))
+small=lambda es: [dict(e,width=150) if e["id"] in ("b1","b2") else e for e in es]
+out,stuck=now_(was,C_(1,0,"Aa"),small(C_(1,0,"Aa")+C_(2,300,"Bb")));ok("a deleted card never leaves an empty box",bool(stuck),str(sorted(out)))
 N={"AAA":{"folder":str(P),"repo":"","diagrams":{}},"BBB":{"folder":str(T/"wt"),"repo":"","diagrams":{}}};git("worktree","add","-q",str(T/"wt"))
 ok("a worktree with its own code",s.find(N,T/"wt","")=="BBB" and s.find({"AAA":N["AAA"]},T/"wt","")=="AAA" and s.find(N,P,"")=="AAA")
 f=T/"X.shape.json";full={"a":s.look(E0)};s.keep_shape(f,full);ok("1.1.0 finds the nine fields it knows",len(load(f)["a"])==9 and s.kept_shape(f)==full)
