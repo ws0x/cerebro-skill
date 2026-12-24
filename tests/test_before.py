@@ -46,6 +46,8 @@ sys.path.insert(0,str(SK/"scripts"));import shared as s
 ten="".join(f"l{n}()\n" for n in range(1,21));w("src/i.ts",ten);kept_=s.quotes(P,"- Aa => src/i.ts:2, :3, :9");w("src/i.ts","new()\n"+ten);to=s.follow(P,kept_)
 for old,new in ((":2, :3, :20",":3, :4, :20"),(":2, :3",":3, :4"),(":3, :9",":4, :10"),(":2, :3, :9",":3, :4, :10")): ok("moved once"+old,(one:=s.renumber("- Aa => src/i.ts"+old,to))=="- Aa => src/i.ts"+new,one)
 for right_ in (":3, :4, :20",":3, :4",":3, :4, :10"): ok("a corrected proof stays"+right_,s.renumber("- Aa => src/i.ts"+right_,to)=="- Aa => src/i.ts"+right_ and not s.left(to["aa"],"src/i.ts"+right_))
+w("src/i.ts",ten);kept_=s.quotes(P,"- Aa => src/i.ts:2, :3, :4");w("src/i.ts","new()\n"+ten);to=s.follow(P,kept_)
+one=s.renumber("- Aa => src/i.ts:3, :4, :20",to);ok("a new citation doesn't pass for a corrected one",one=="- Aa => src/i.ts:4, :5, :20" and s.renumber(one,to)==one,one)
 w("src/h.ts","h()\nh2()\n");c,o=pub("04",A+","+B,"- Aa => src/h.ts\n- Bb => src/h.ts:1");w("src/h.ts","h()\nh3()\n");c,o=run("project.py","right","04");ok("right looks at whole files too",c!=0 and "src/h.ts" in o,o)
 w("src/h.ts","other()\nh2()\n");c,o=run("project.py","right","04","--read-again");ok("right shows what is there now",c==0 and "src/h.ts:1, which now reads: other()" in o,o)
 done()

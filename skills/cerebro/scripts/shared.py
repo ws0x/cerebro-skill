@@ -499,9 +499,9 @@ def kept_lines(code, number, diagram, root):
 
 
 def corrected(places, cites):
-    """Did somebody already write the new numbers? Then every old number that is still cited is also a new one, and some number is not an old one."""
+    """Did somebody already write the new numbers? Then every old number that is still cited is also a new one, and some number is only a new one."""
     old, new = {was for was, _ in places}, {to or was for was, to in places}
-    return new <= cites or cites & old <= new and bool(cites - old)
+    return new <= cites or cites & old <= new and bool(cites & (new - old))
 
 
 def left(went, proof):
