@@ -131,21 +131,72 @@ def forgotten(proof, root):
     return [f"{n} uses it, and no proof line names that file. Draw it, or write: - Not affected: {n} => {n}:LINE and why" for n in miss[:12]] + ([f"and {len(miss) - 12} more users. facts.py --who lists them"] if len(miss) > 12 else [])
 
 
-RUN = re.compile(r"\b(?:(npm|pnpm|yarn|bun) run|(make|just|composer)|(pnpm|yarn)) ([a-z][\w:-]*)")
-OWN = {"install", "add", "create", "init", "exec", "test", "start", "ci", "update", "require", "dump-autoload", "dlx", "sure", "it", "a", "the", "up", "in", "for", "one", "money"}  # the tool's own words, and plain English
+RUN = re.compile(r"\b(?:(?:npm|pnpm|yarn|bun) run|composer run(?:-script)?) ([\w@][\w:./@-]*)")  # can only be a command
+ALONE = re.compile(r"(?:^|&&|[;$`])\s*(make|just|task|pnpm|yarn|composer) ([a-z][\w:-]*)(?=\s*(?:$|&&|[;`]))")  # a whole line of its own. "make sense" inside a sentence is English
+OWN = {"install", "add", "create", "init", "exec", "test", "start", "ci", "update", "require", "dump-autoload", "dlx", "workspace", "global", "remove", "why", "audit", "outdated", "up", "link", "publish", "node", "dev"}
 
 
 def no_command(elements, root):
-    """start: commands on the picture that no file of the project defines."""
-    there = {c.partition(" ")[2].removeprefix("run ") for c, _, _ in leads.collect(facts.Project(root, links=False))["run"]}
-    said = {(m.group(), m.group(4)) for e in elements if e["type"] == "text" for m in RUN.finditer(" ".join(e["text"].split()))}
-    return [f"the picture says '{whole}', and no file of this project defines {name}" for whole, name in sorted(said) if name not in there and (whole.split()[1] == "run" or name not in OWN)]
+    """start: (commands on the picture that no file of the project defines, commands nobody can check here)."""
+    project = facts.Project(root, links=False)
+    there = {c.removeprefix("npm run ").partition(" ")[2] or c.removeprefix("npm run ") for c, _, _ in leads.collect(project)["run"]}
+    tools = {c.split()[0] for c, _, _ in leads.collect(project)["run"]}
+    installed = {w for n in project.names if n.endswith("package.json") and isinstance(p := facts.loose_json(root / n), dict) for k in ("dependencies", "devDependencies") for d in (p.get(k) if isinstance(p.get(k), dict) else ()) for w in (d, d.rpartition("/")[2])}
+    wrong, ask = set(), set()
+    for text in (" ".join(e["text"].split()) for e in elements if e["type"] == "text"):
+        for m in RUN.finditer(text):
+            name = m.group(1).rstrip(".:/")
+            if name not in there and not ("/" in name or "." in name) or ("/" in name or "." in name) and name not in there and not (root / name).is_file():
+                wrong.add(m.group().rstrip(".:"))
+        for m in ALONE.finditer(text):
+            tool, name = m.groups()
+            if name in there or tool in ("pnpm", "yarn", "composer") and name in OWN | installed or tool in ("just", "task") and tool not in tools:
+                continue
+            (ask if tool in ("pnpm", "yarn", "composer") else wrong).add(f"{tool} {name}")
+    return [f"the picture says '{w}', and no file of this project defines {w.split()[-1]}" for w in sorted(wrong)], sorted(ask)
 
 
 GREEN = kit.C["green"][0]
-# where a test begins, and what switches it off
-BEGIN = re.compile(r"""^\s*(?:(?:x|f)?(?:it|test|describe|context|scenario)\b[\w.]*\s*(?:\(|['"])|(?:async\s+)?def\s+test|func\s+(?:\([^)]*\)\s*)?Test|func\s+test|(?:public\s+)?function\s+(?:test|it_)|@Test\b|\[(?:Fact|Theory|Test|TestMethod)|\#\[(?:\w+::)?test\b|testWidgets?\(|TEST(?:_F|_P)?\(|class\s+\w*Test)""")
-OFF = re.compile(r"""\b(?:x(?:it|test|describe|context)|(?:it|test|describe|context|suite)(?:\.\w+)*\.(?:skip|todo|fixme|failing)|skip|pending)\s*[(\s'"]|mark\.(?:skip|xfail)\b|@(?:unittest\.)?(?:skip|expectedFailure)|\.Skip(?:f|Now)?\(|@(?:Disabled|Ignore)\b|\[Ignore|Skip\s*=\s*"|markTest(?:Skipped|Incomplete)|\#\[ignore|XCTSkip\(|GTEST_SKIP|skip:\s*(?:true|['"])""")
+# where a test begins, and what switches it off (read with the words in quotes taken out)
+BEGIN = re.compile(r"""^\s*(?:(?:x|f)?(?:it|test|describe|context|scenario)\b[\w.]*\s*(?:\(|['"`])|(?:async\s+)?def\s+test|func\s+(?:\([^)]*\)\s*)?Test|func\s+test|(?:public\s+)?function\s+(?:test|it_)|@(?:Parameterized|Repeated)?Test\b|\[(?:Fact|Theory|Test|TestMethod|TestCase)|\#\[(?:[\w\\]+(?:::|\\))?[Tt]est\b|testWidgets?\(|TEST(?:_F|_P)?\(|class\s+\w*Test)""")
+OFF = re.compile(r"""^\s*(?:(?:x(?:it|test|describe|context)|(?:it|test|describe|context|suite)(?:\.\w+)*\.(?:skip|todo|fixme|failing))\b|(?:(?:return|throw|try|await)\s+)*(?:(?:t|b|this|self|pytest|\$this|self::|XCT)?(?:\.|->)?(?:skip|pending|Skip|Skipf|SkipNow|skipTest|markTestSkipped|markTestIncomplete)|GTEST_SKIP)\s*(?:\(|""|$)|@(?:pytest\.)?mark\.(?:skip|xfail)\b|@(?:unittest\.)?(?:skip\b|expectedFailure)|@(?:Disabled|Ignore)\b|\#\[ignore)|\[Ignore|\bSkip\s*=\s*""|\b(?:skip|pending):\s*(?:true|"")""")
+STRING = re.compile(r"""\"(?:[^"\\\n]|\\.)*"|'(?:[^'\\\n]|\\.)*'|`(?:[^`\\\n]|\\.)*`""")
+deep = lambda r: len(r) - len(r.lstrip())  # noqa: E731
+
+
+def test_around(rows, a):
+    """(why line a proves nothing, or None). Finds the test the line is in, where that test ends, and what switches it off."""
+    if a > len(rows) or leads.comment(rows[a - 1]):
+        return "names a comment"
+    top = next((n for n in range(a, 0, -1) if BEGIN.match(rows[n - 1])), None)
+    if not top:
+        return "names no line of a test"
+    edge, head = deep(rows[top - 1]), top
+    while head < len(rows) and re.match(r"\s*(@|\[|#\[)", rows[head - 1]):  # the annotations above a test
+        head += 1
+    end = len(rows)
+    for n in range(head + 1, len(rows) + 1):
+        r = rows[n - 1]
+        if r.strip() and deep(r) <= edge and not r.rstrip().endswith(("{", "(", ":", "=>")):
+            end = n if deep(r) == edge and re.match(r"\s*(?:[}\])]|end\b)", r) else n - 1
+            break
+    if a > end:
+        return "names a line outside the test"
+    bare = [STRING.sub('""', r) for r in rows]
+    around, at = [], edge
+    for r in reversed(bare[:top - 1]):  # the groups this test stands in
+        if r.strip() and deep(r) < at:
+            around, at = [*around, r], deep(r)
+    inside = []
+    for n in range(top, a + 1):
+        before = next((r for r in reversed(bare[top - 1:n - 1]) if r.strip() and deep(r) < deep(bare[n - 1])), "")
+        inside += [] if re.match(r"\s*(?:\}?\s*else\s+)?(?:if|unless|guard)\b", before) else [bare[n - 1]]  # only switched off sometimes
+    above = [r for r in bare[max(0, top - 4):top - 1] if re.match(r"\s*(@|#\[|\[)", r)]
+    whole = [r.partition("=")[2].strip().lstrip("[").replace("pytest.mark", "@mark", 1) if "pytestmark" in r else r for r in bare if re.match(r"\s*pytestmark\s*=", r)]
+    off = next((r.strip() for r in [*inside, *above, bare[end - 1], *around, *whole] if OFF.search(r)), None)
+    return f"names a test that is switched off: {off[:60]}" if off else None
+
+
 CI = re.compile(r"(^|/)(\.github/workflows/.*\.ya?ml|\.gitlab-ci\.yml|azure-pipelines.*\.yml|bitbucket-pipelines\.yml|\.circleci/config\.yml|Jenkinsfile|\.travis\.yml|cloudbuild\.ya?ml|buildkite/.*\.yml|\.woodpecker.*\.yml)$")
 
 
@@ -160,20 +211,8 @@ def not_protected(elements, proof, root):
         for path in s.cited(line, root)[0]:
             rows = s.rows((root / path).read_bytes())
             for a, _ in s.spans(line, path):
-                top = next((n for n in range(min(a, len(rows)), 0, -1) if BEGIN.match(rows[n - 1])), None)
-                if not top:
-                    continue
-                deep = lambda r: len(r) - len(r.lstrip())  # noqa: E731
-                around, edge = [], deep(rows[top - 1])
-                for r in reversed(rows[:top - 1]):  # the groups this test stands in, and what is written right above it
-                    if r.strip() and deep(r) < edge:
-                        around, edge = [*around, r], deep(r)
-                above = [r for r in rows[max(0, top - 4):top - 1] if re.match(r"\s*[@#\[]", r)]
-                whole = [r for r in rows if re.match(r"\s*(pytestmark\s*=|//go:build)", r)]
-                if off := next((r.strip() for r in [*rows[top - 1:a], *above, *around, *whole] if OFF.search(r)), None):
-                    why = f"names a test that is switched off: {off[:60]}"
-                else:
-                    good = True
+                bad = test_around(rows, a)
+                good, why = good or not bad, bad or why
         if not good:
             out.append(f"'{title}' is green, but its proof {why}. Name the line that compares, or draw the card yellow")
     return out
@@ -274,7 +313,8 @@ def main():
     if not cards and not any((e.get("customData") or {}).get("bar") for e in elements):
         wrong.append("no cards found. Draw them with the kit's card()")
     wrong += unproved(elements, proof, root, a.mode)
-    wrong += forgotten(proof, root) if a.mode == "impact" else no_command(elements, root) if a.mode == "start" else not_protected(elements, proof, root) if a.mode == "tests" else []
+    missing, ask = no_command(elements, root) if a.mode == "start" else ([], [])
+    wrong += forgotten(proof, root) if a.mode == "impact" else missing if a.mode == "start" else not_protected(elements, proof, root) if a.mode == "tests" else []
     plan = s.blueprint(a.code)
     if a.mode == "blueprint":
         if any("Dashed: missing" in e.get("text", "") for e in elements):
@@ -355,6 +395,8 @@ def main():
     docs = [t for t, p in proof.items() if t in cards and not s.OPEN.match(p) and not s.DATE.search(p) and (c := s.cited(p, root))[0] and not c[1] and all(s.DOC.search(f) for f in c[0])]
     if docs:
         print("LOOK: only a document says this, no code: " + ", ".join(docs[:8]))
+    if ask:
+        print("LOOK: nobody could check these commands. Do they work? " + ", ".join(ask))
     if a.mode == "product" and (rest := left_out(proof, root)):
         print(f"LOOK: {len(rest)} ways in that no proof line names. A helper, or something people can do that is missing here? " + "; ".join(rest[:40]) + (" ..." if len(rest) > 40 else ""))
     if a.mode == "design" and a.number not in s.decisions(a.code):

@@ -20,7 +20,7 @@ sys.path.insert(0, str(pathlib.Path(__file__).resolve().parent))
 import facts  # noqa: E402
 import shared as s  # noqa: E402
 
-READ = facts.ALL + (".yml", ".yaml", ".toml", ".sql", ".prisma", ".rake", ".gradle", ".xml", ".json", ".sh", ".tf", ".bicep")
+READ = facts.ALL + (".yml", ".yaml", ".toml", ".sql", ".prisma", ".rake", ".gradle", ".xml", ".json", ".sh", ".tf", ".bicep", ".mk")
 VERB = r"get|post|put|patch|delete|all"
 # (kind, files, what to find). Group 1 is what gets printed, group 2 comes in front of it
 FIND = [(kind, ends, re.compile(rx, re.M | re.I if "(?i)" in rx else re.M)) for kind, ends, rx in (
@@ -62,7 +62,7 @@ FIND = [(kind, ends, re.compile(rx, re.M | re.I if "(?i)" in rx else re.M)) for 
     ("settings", (".py",), r"""\b(os\.environ(?:\.get)?|os\.getenv|getenv|config|env(?:\.\w+)?)[(\[]\s*(['"])([A-Z][A-Z0-9_]+)"""),
     ("settings", (".php", ".go", ".rb", ".java", ".kt", ".cs", ".rs", ".c", ".cpp"), r"""\b(getenv|env|os\.Getenv|os\.LookupEnv|ENV|ENV\.fetch|System\.getenv|GetEnvironmentVariable|env::var|std::env::var)[(\[]\s*(['"])([A-Z][A-Z0-9_]+)"""),
 )]
-HOST = re.compile(r"""\b((?:https?|wss?|amqps?|redis|mongodb(?:\+srv)?|postgres(?:ql)?|mysql)://)(?:[^/\s'"`@]*@)?([A-Za-z0-9][\w-]*(?:\.[\w-]+)+)""")
+HOST = re.compile(r"""\b((?:https?|wss?|amqps?|redis|mongodb(?:\+srv)?|postgres(?:ql)?|mysql)://)(?:[^\s'"`@/:]*:[^\s'"`@]*@|[^/\s'"`@]*@)?([A-Za-z0-9][\w-]*(?:\.[\w-]+)+)""")
 COMMON = re.compile(r"(^|\.)(w3\.org|example\.(com|org|net)|schema\.org|json-schema\.org|schemastore\.org|localhost|127\.0\.0\.1|0\.0\.0\.0|xmlns\.com|openxmlformats\.org|apache\.org|opensource\.org)$|\.(test|local|localhost|invalid)$")
 FILES = (  # frameworks where a file's place makes the address
     (re.compile(r"(?:^|.*/)(?:src/)?app/((?:.*/)?)(page|route)\.[jt]sx?$"), lambda m: "/" + "/".join(p for p in m.group(1).split("/") if p and not re.match(r"\(.*\)$|@", p)), lambda m: m.group(2)),
@@ -74,6 +74,9 @@ FILES = (  # frameworks where a file's place makes the address
 MOBILE = re.compile(r"(?:^|.*/)app/((?:.*/)?)([^/_+][^/]*)\.[jt]sx$")  # expo-router
 HEAD = {"in": "WAYS IN: pages, addresses, screens, commands", "run": "COMMANDS the project defines", "jobs": "RUNS BY ITSELF: schedules and timers", "tables": "TABLES AND MODELS",
         "settings": "SETTINGS it reads. Names only", "out": "OUTSIDE ADDRESSES in the code"}
+
+
+CRON = re.compile(r"(?:[\d*/,\-?A-Za-z#]+\s+){4,6}[\d*/,\-?A-Za-z#]+$|@\w+$|(?:rate|cron)\([^)]*\)?$|\d+(?:\.\w+)*$")
 
 
 def comment(line):
@@ -93,14 +96,24 @@ def commands(name, text):
         tool = "composer" if base == "composer.json" else "npm run"
         bins = found.get("bin") if isinstance(found, dict) else None
         return [(f"{tool} {k}", at(k)) for k in (scripts if isinstance(scripts, dict) else ())] + [(k, at(k)) for k in (bins if isinstance(bins, dict) else ())]
-    if re.match(r"(GNU)?[Mm]akefile$", base):
-        return [(f"make {m.group(1)}", n) for n, r in enumerate(rows, 1) if (m := re.match(r"([A-Za-z][\w-]*)\s*:(?!=)", r))]
+    if re.match(r"(GNU)?[Mm]akefile$|.*\.mk$", base):
+        return [(f"make {w}", n) for n, r in enumerate(rows, 1) if (m := re.match(r"([\w./% -]+?)\s*:(?![:]?=)", r)) for w in m.group(1).split() if re.match(r"[A-Za-z][\w-]*$", w)]
+    if re.match(r"[Tt]askfile\.(dist\.)?ya?ml$", base) and (m := re.search(r"^tasks:[ \t]*\n((?:[ \t#][^\n]*\n?|\n)*)", text, re.M)):
+        first, inner = text[:m.start(1)].count("\n") + 1, m.group(1).split("\n")
+        deep = min((len(r) - len(r.lstrip()) for r in inner if r.strip() and not comment(r)), default=0)
+        return [(f"task {k.group(1)}", first + n) for n, r in enumerate(inner) if (k := re.match(rf"[ \t]{{{deep}}}['\"]?([\w:-]+?)['\"]?:(?:\s|$)", r))]
     if base in ("justfile", "Justfile"):
-        return [(f"just {m.group(1)}", n) for n, r in enumerate(rows, 1) if (m := re.match(r"([a-z][\w-]*)[^:=]*:(?!=)", r))]
+        return [(f"just {m.group(1)}", n) for n, r in enumerate(rows, 1) if (m := re.match(r"@?([A-Za-z_][\w-]*)\b(?!.*:=)[^\n]*:", r) or re.match(r"alias\s+([\w-]+)\s*:=", r))]
     if base == "pyproject.toml" and (m := re.search(r"^\[(?:project|tool\.poetry)\.scripts\]\n((?:[^\[\n][^\n]*\n?|\n)*)", text, re.M)):
         first = text[:m.start(1)].count("\n") + 1
         return [(k.group(1), first + n) for n, r in enumerate(m.group(1).split("\n")) if (k := re.match(r"""['"]?([\w-]+)['"]?\s*=""", r))]
     return []
+
+
+def safe(what):
+    """A key can stand in an address too."""
+    held = any(p.startswith(s.NEVER) for p in s.private(what))
+    return (what.split()[0] + " " if " " in what else "") + "(holds a key, not shown)" if held else what
 
 
 def collect(project, scope=""):
@@ -141,13 +154,15 @@ def collect(project, scope=""):
                 groups = [g for g in m.groups() if g and g.strip("'\"`: ")]
                 if groups:
                     word, what = (groups[0], groups[-1]) if len(groups) > 1 else ("", groups[0])
+                    if kind == "jobs":  # a command line may hold a login, so its first word is enough
+                        what = what if CRON.match(what.strip()) else re.split(r"[\s=:,(]", what.strip())[0] if re.search(r"command|exec|job|call", word) or word == "cron.schedule" else ""
                     out[kind].append((what if kind in ("settings", "tables") else f"{word.lower() if kind == 'in' else word} {what}".strip(), n, at))
         if n.endswith(facts.ALL + (".toml", ".yml", ".yaml")) and not n.startswith(".github/"):
             for m in HOST.finditer(text):
                 at = line(m.start())
                 if not COMMON.search(m.group(2)) and not comment(rows[at - 1]):
                     out["out"].append((m.group(2).lower(), n, at))
-    return out
+    return collections.defaultdict(list, {kind: [(safe(what), n, at) for what, n, at in rows] for kind, rows in out.items()})
 
 
 def once(rows):
