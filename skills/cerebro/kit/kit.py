@@ -298,7 +298,7 @@ def _link(d,a,b,col="grey",t=None,at=None,dash=False):
         d.arrow([(x,a["y"]-4 if up else bot(a)+4),(x,bot(b)+4 if up else b["y"]-4)],col,a["id"],b["id"],dash)
         if t: d.text(x+12,(min(bot(a),bot(b))+max(a["y"],b["y"]))/2-20,t,14,C[col][2])
     else:
-        l=a["x"]>b["x"];y=at if at is not None else (max(a["y"],b["y"])+min(bot(a),bot(b)))/2
+        l=a["x"]>b["x"];up,dn=max(a["y"],b["y"]),min(bot(a),bot(b));y=min(max(at,up+6),dn-6) if at is not None else (up+dn)/2
         d.arrow([(a["x"]-4 if l else right(a)+4,y),(right(b)+4 if l else b["x"]-4,y)],col,a["id"],b["id"],dash)
         if t: d.text((min(right(a),right(b))+max(a["x"],b["x"]))/2,y-24,t,14,C[col][2],"center")
 def _route(d,a,b,col="grey",t=None,side=None,via=None,at=(0,0),dash=False):
@@ -332,6 +332,8 @@ def _bars(d,y,col,t,rows,unit="ms",ic="clock",note=None,x0=300):
     """A timeline to scale. rows: (name, start, length, colour) or (..., "wait") for time spent waiting, drawn white and dashed. Returns the bottom y.
     Each bar needs its proof line: - Bar: Name => ..."""
     if not rows or any(len(r)<4 or not all(isinstance(n,(int,float)) and n>=0 for n in r[1:3]) for r in rows): raise ValueError("each bar is (name, start, length, colour), with start and length as numbers")
+    x0=max([x0]+[tw(str(r[0]),16)+46 for r in rows])  # room for the longest name
+    if x0>640: raise ValueError(f"the bar name {max((str(r[0]) for r in rows),key=len)!r} is too long. Use up to 60 letters")
     at=len(d.e);end=max(r[1]+r[2] for r in rows) or 1;px=(1560-x0-150)/end
     raw=end/6;mag=10**math.floor(math.log10(raw));step=next(m*mag for m in(1,2,5,10) if m*mag>=raw);top=y+62;low=top+30+len(rows)*38
     for n in range(int(end/step)+1):
@@ -348,11 +350,11 @@ def _gates(d,y,col,t,steps,fails,words=None,ic=None,note=None,join=None):
     join="blue" draws an arrow from each step to the next, or join=[...] with a label or None for each arrow. Without it, use d.link.
     Returns the steps, the failures and the bottom y. Go to the next zone with d.turn."""
     if len(fails)!=len(steps) or words is not None and len(words)!=len(steps): raise ValueError(f"{len(steps)} steps need {len(steps)} entries in fails, and in words. Use None where nothing fails")
-    at=len(d.e);top=d.row(steps,22,y+66,1516,44);fy=bot(top[0])+48;h=max([d.ch(c,top[0]["w"])[3] for c in fails if c]+[0])
+    says=join if isinstance(join,(list,tuple)) else [None]*(len(steps)-1)
+    at=len(d.e);top=d.row(steps,22,y+66,1516,max([44]+[tw(str(q),14)+24 for q in says if q]));fy=bot(top[0])+48;h=max([d.ch(c,top[0]["w"])[3] for c in fails if c]+[0])
     low=[d.card(p["x"],fy,p["w"],c,h) if c else None for p,c in zip(top,fails)]
     for k,(p,q) in enumerate(zip(top,low)):
         if q: d.link(p,q,"red",(words or ["no"]*len(low))[k])
-    says=join if isinstance(join,(list,tuple)) else [None]*(len(top)-1)
     for p,q,c,say in zip(top,top[1:],steps,says) if join else (): d.link(p,q,join if isinstance(join,str) else c.get("c","blue"),say,bot(p)-30 if say else None)
     end=(fy+h if h else bot(top[0]))+22;d.zone(0,y,1560,end-y,col,t,at,ic,note);return top,low,end
 def _turn(d,a,b,col,ygap,t=None,dash=False):

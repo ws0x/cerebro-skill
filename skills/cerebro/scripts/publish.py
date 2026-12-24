@@ -88,7 +88,7 @@ def unproved(elements, proof, root, mode):
     wrong += [f"'{t}' is {m.group(1).lower()}, so draw it dashed with gap=True" for t, dashed in cards.items() if not dashed and (m := s.OPEN.match(proof.get(t, "")))]
     steps = {}  # "a -> b -> c" proves both arrows
     for title, p in proof.items():
-        chain = [title] if title in cards else re.split(r"\s*->\s*", title)
+        chain = [title] if title in cards or title.startswith("bar:") else re.split(r"\s*->\s*", title)
         steps |= {pair: p for pair in zip(chain, chain[1:])}
     for a, b, dashed in dict.fromkeys(arrows):
         if (a, b) not in steps:
@@ -100,7 +100,7 @@ def unproved(elements, proof, root, mode):
     known = set(cards) | (bars or {t for t in proof if t.startswith("bar:")})  # bars drawn by hand have no name to compare
     drawn = {(a, b) for a, b, _ in arrows}
     said = {flat(e["text"]) for e in elements if e["type"] == "text"}  # a chip in the title may have its proof too
-    for t in (t for t in proof if t not in known | said and "->" not in t):
+    for t in (t for t in proof if t not in known | said and ("->" not in t or t.startswith("bar:"))):
         near = s.close(t, [c for c in cards if c not in proof] or cards)
         wrong.append(f"the proof line '{t}' has no card" + (f". Is it '{near[0]}'?" if near else ". Remove the line, or draw it"))
     for a, b in (pair for pair in steps if pair not in drawn):
@@ -181,7 +181,7 @@ def main():
         wrong.append("the script or proof names a folder of this computer. Use paths inside the project")
     proof = s.read_proof(proof_text)
     cards, arrows, _, loose = parts(elements)
-    if not cards:
+    if not cards and not any((e.get("customData") or {}).get("bar") for e in elements):
         wrong.append("no cards found. Draw them with the kit's card()")
     wrong += unproved(elements, proof, root, a.mode)
     plan = s.blueprint(a.code)

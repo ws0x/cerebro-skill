@@ -82,7 +82,7 @@ for f in sys.argv[1:]:
     if gaps: print("  ~ no arrow between steps",", ".join(gaps[:6]))
     for t in T:
         for z in Z:
-            if z["x"]<=t["x"]<z["x"]+z["width"]<t["x"]+t["width"] and z["y"]<t["y"]+t["height"]/2<z["y"]+z["height"]: p("text leaves its zone",repr(t["text"][:40]))
+            if (z["x"]<=t["x"]<z["x"]+z["width"]<t["x"]+t["width"] or t["x"]<z["x"]<t["x"]+t["width"]<=z["x"]+z["width"]) and z["y"]<t["y"]+t["height"]/2<z["y"]+z["height"]: p("text leaves its zone",repr(t["text"][:40]))
     G=[(i,q,r) for i,P in enumerate(A) for q,r in zip(P,P[1:])]
     for m,(i,q,r) in enumerate(G):
         for j,s,t in G[m+1:]:
