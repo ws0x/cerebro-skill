@@ -11,7 +11,9 @@ import math
 import pathlib
 import re
 import subprocess
+import os
 import sys
+import threading
 import types
 
 sys.dont_write_bytecode = True
@@ -30,6 +32,8 @@ def refuse(tree):
             return line + "it may import only kit and math. No sys.path line is needed"
         if isinstance(n, ast.Attribute) and INSIDE.match(n.attr) or isinstance(n, ast.Name) and n.id.startswith("__"):
             return line + "names like that are not for drawing"
+        if isinstance(n, ast.Constant) and isinstance(n.value, str) and re.search(r"\{[^}]*__", n.value) or isinstance(n, ast.Attribute) and n.attr in ("format", "format_map") and not isinstance(n.value, ast.Constant):
+            return line + "use an f-string here"
         if isinstance(n, ast.Name) and hasattr(builtins, n.id) and n.id not in SAFE:
             return line + f"{n.id} is not available in a drawing"
 
@@ -58,6 +62,14 @@ def make(script, folder):
     tools.__dict__.update({n: getattr(kit, n) for n in kit.__all__} | {"D": Sheet, "__all__": kit.__all__})
     names = {n: getattr(builtins, n) for n in SAFE} | {"__import__": lambda name, *_: {"kit": tools, "math": math}[name]}
     folder.mkdir(parents=True, exist_ok=True)
+    limit = int(os.environ.get("CEREBRO_PATIENCE") or 60)
+
+    def stop():
+        print(f"STOP: {script.name} ran for {limit} seconds without an end. Is there a loop that never stops?", flush=True)
+        os._exit(1)
+    clock = threading.Timer(limit, stop)
+    clock.daemon = True
+    clock.start()
     try:
         exec(compile(tree, str(script), "exec"), {"__builtins__": names, "__name__": "drawing"})
     except Exception as e:  # the script is the user's drawing: name the line, not our own stack
@@ -68,6 +80,8 @@ def make(script, folder):
                 lines.append(at.tb_lineno)
             at = at.tb_next
         sys.exit(f"STOP: {script.name} line {lines[-1] if lines else '?'}: {type(e).__name__}: {e}")
+    finally:
+        clock.cancel()
     if len(made) != 1:
         sys.exit(f"STOP: {script.name} saved {len(made)} drawings. One script makes one.")
     return made[0]

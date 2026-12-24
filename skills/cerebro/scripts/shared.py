@@ -1,4 +1,6 @@
 """Where things live, and the project notes. The notes sit beside the diagrams so a skill update can't wipe them."""
+import atexit
+import contextlib
 import difflib
 import hashlib
 import json
@@ -7,6 +9,7 @@ import pathlib
 import re
 import subprocess
 import sys
+import time
 
 for stream in (sys.stdout, sys.stderr):
     stream.reconfigure(encoding="utf-8", errors="replace")
@@ -78,25 +81,71 @@ def file_name(code, number, project, purpose):
     return f"{code}-{number} - {project} - {purpose}.excalidraw"
 
 
+DAMAGED, said = set(), []  # codes whose notes can't be read. They stay taken
+
+
 def notes():
     found = {}
     for f in sorted(NOTES.glob("???.json")):
-        found[f.stem] = json.loads(f.read_text(encoding="utf-8"))
+        try:
+            found[f.stem] = json.loads(f.read_text(encoding="utf-8"))
+            found[f.stem]["diagrams"], found[f.stem]["folder"]
+        except (ValueError, KeyError, TypeError):
+            found.pop(f.stem, None)
+            DAMAGED.add(f.stem)
+    if DAMAGED and not said:
+        said.append(1)
+        print(f"LOOK: can't read {', '.join(f'{c}.json' for c in sorted(DAMAGED))} in {NOTES}. Tell the user: the drive's version history may have a good copy.")
     return found
 
 
 def write(path, text):
     """Through a temporary file, so a crash never leaves half a file."""
     path.parent.mkdir(parents=True, exist_ok=True)
-    tmp = path.with_name(path.name + ".tmp")
+    tmp = path.with_name(f"{path.name}.{os.getpid()}.tmp")
     tmp.write_text(text, encoding="utf-8", newline="\n")
     os.replace(tmp, path)
 
 
+def load(path, empty):
+    """What a file of notes holds. A damaged one is never taken for an empty one, or the next save would wipe it."""
+    if not path.is_file():
+        return empty
+    try:
+        return json.loads(path.read_text(encoding="utf-8"))
+    except ValueError:
+        sys.exit(f"STOP: can't read {path}. It is damaged. Tell the user: the drive's version history may have a good copy.")
+
+
+def my_turn(wait=60):
+    """One save at a time, so two sessions don't write over each other's notes. Ends with the program, or when you call what it returns."""
+    lock = NOTES / "saving.lock"
+    lock.parent.mkdir(parents=True, exist_ok=True)
+    until = time.time() + wait
+    while True:
+        try:
+            os.close(os.open(lock, os.O_CREAT | os.O_EXCL | os.O_WRONLY))
+            break
+        except (FileExistsError, PermissionError):
+            with contextlib.suppress(OSError):
+                if time.time() - lock.stat().st_mtime > 120:  # left behind by a crash
+                    lock.unlink()
+                    continue
+            if time.time() > until:
+                sys.exit(f"NOT SAVED: another session is saving. Try again. If none is running, delete {lock}")
+            time.sleep(.1)
+
+    def done():
+        atexit.unregister(done)
+        with contextlib.suppress(OSError):
+            lock.unlink()
+    atexit.register(done)
+    return done
+
+
 def decisions(code):
     """The choices made with the design mode, by diagram number."""
-    path = NOTES / f"{code} decisions.json"
-    return json.loads(path.read_text(encoding="utf-8")) if path.is_file() else {}
+    return load(NOTES / f"{code} decisions.json", {})
 
 
 def share_page(code, note):
@@ -106,8 +155,7 @@ def share_page(code, note):
 
 def blueprint(code):
     """The plan of a project before it is built, if there is one."""
-    path = NOTES / f"{code} blueprint.json"
-    return json.loads(path.read_text(encoding="utf-8")) if path.is_file() else {}
+    return load(NOTES / f"{code} blueprint.json", {})
 
 
 def plan_mark(plan, decision=None):
@@ -136,6 +184,37 @@ def unsaid(proof, plan):
             out.append(f"'{title}' says it came from the user. Name the answer, such as 'from you: 24 Dec, answer 2'. "
                        + (f"The plan holds answers 1 to {last}" if last else "The plan holds no answers yet") + ("" if plan["status"] == "agreed" else ", and nothing is agreed yet"))
     return out
+
+
+def put_away(f):
+    """Move a drawing to _Archive, under the time it was replaced."""
+    ARCHIVE.mkdir(exist_ok=True)
+    stamp, again = time.strftime("%Y-%m-%d %H%M%S"), 2
+    kept = ARCHIVE / f"{f.stem} ({stamp}).excalidraw"
+    while kept.exists():  # two saves in one second
+        kept = ARCHIVE / f"{f.stem} ({stamp}, {again}).excalidraw"
+        again += 1
+    os.rename(f, kept)
+    return kept
+
+
+BEFORE = (".shape.json", ".md", ".py", ".lines.json")
+
+
+def snapshot(code, number, note):
+    """Everything a diagram is made of, or None when there is no drawing."""
+    drawn = [f for f in files(code) if FILE.match(f.name).group(2) == number]
+    if not drawn or number not in note["diagrams"]:
+        return None
+    folder = NOTES / f"{code} proof"
+    kept = {x: (folder / f"{code}-{number}{x}").read_text(encoding="utf-8") for x in BEFORE if (folder / f"{code}-{number}{x}").is_file()}
+    return {"drawing": drawn[0].read_text(encoding="utf-8"), "record": note["diagrams"][number], "kept": kept}
+
+
+def remember(code, number, note):
+    """Keep the version that is about to be replaced, for project.py back."""
+    if held := snapshot(code, number, note):
+        write(NOTES / f"{code} proof" / f"{code}-{number}.before.json", json.dumps(held, ensure_ascii=False))
 
 
 def save_note(code, note):
@@ -366,6 +445,8 @@ def since(root, commit):
 def built(root, diagram):
     """A plan rests on no file, so ask what was written after it. A reason to compare them, not proof that it was built."""
     commit, drafts, new = diagram.get("commit"), diagram.get("plan") or {}, []
+    if not commit and not git("rev-parse", "--git-dir", cwd=root) and any(p.is_dir() or not NOISE.search(p.name) for p in root.iterdir() if p.name[0] != "."):
+        return "a plan. Without Git nobody can tell if code was added since"
     if commit and not git("rev-parse", "--verify", "--quiet", commit + "^{commit}", cwd=root):
         return "can't tell if it is current"
     for name in since(root, commit):
@@ -375,6 +456,12 @@ def built(root, diagram):
         if len(new) > 4:  # enough to say so, however large the project
             break
     return "LOOK AGAIN: a plan, and code was added since: " + ", ".join(new[:4]) + (" ..." if len(new) > 4 else "") if new else "a plan, and no code was added since"
+
+
+def inside(root, folders, files):
+    """Marks of the code in folders a proof names, so a change in there can be told. None when that is too much to keep."""
+    names = [n for n in listing(root, sorted(folders), []) if n not in files and not NOISE.search(n)] if folders else []
+    return {n: meaning(n, (root / n).read_bytes()) for n in names} if len(names) <= 400 else None
 
 
 def sources(root, proof_text, mode=""):
@@ -388,7 +475,7 @@ def sources(root, proof_text, mode=""):
     plan = {}
     if not files and not folders and (mode == "blueprint" or is_plan(proof_text)):
         plan = {"plan": {n: meaning(n, (root / n).read_bytes()) for n in since(root, git("rev-parse", "--verify", "--quiet", "HEAD", cwd=root))}}
-    return plan | {"sources": sorted(files), "marks": {f: meaning(f, (root / f).read_bytes()) for f in sorted(files)}, "folders": sorted(folders), "beside": beside, "seen": listing(root, sorted(folders), beside)}
+    return plan | {"sources": sorted(files), "marks": {f: meaning(f, (root / f).read_bytes()) for f in sorted(files)}, "folders": sorted(folders), "inside": inside(root, folders, files), "beside": beside, "seen": listing(root, sorted(folders), beside)}
 
 
 def outdated(root, diagram, proof_text=""):
@@ -424,7 +511,14 @@ def outdated(root, diagram, proof_text=""):
     if look:
         return "LOOK AGAIN: " + "; ".join(look)
     aside = [n for n in new if n not in drawn and pathlib.PurePosixPath(n).suffix in kinds]
-    return "its files are unchanged" + (f", but new beside them: {some(aside)}" if aside else "")
+    held = diagram.get("inside") or {}
+    other = sum((root / f).is_file() and meaning(f, (root / f).read_bytes()) != m for f, m in held.items())
+    state = "its files are unchanged" if files else "it names only folders"
+    if folders and not listing(root, folders, []):
+        state = "it names only folders, and without Git their contents were not compared" if not files else state
+    elif folders:
+        state += f", {other} file{'s' * (other != 1)} changed inside {some(sorted(folders))}" if other else "" if held else f". Changes inside {some(sorted(folders))} were not compared"
+    return state + (f", but new beside them: {some(aside)}" if aside else "")
 
 
 def quotes(root, proof_text, read=None):
@@ -556,8 +650,7 @@ def moved_findings(root, code, book):
 
 def findings(code):
     """The weak points found so far, and what the user decided about them."""
-    path = NOTES / f"{code} findings.json"
-    return json.loads(path.read_text(encoding="utf-8")) if path.is_file() else {"findings": {}, "audits": []}
+    return load(NOTES / f"{code} findings.json", {"findings": {}, "audits": []})
 
 
 def flat(text):
@@ -574,10 +667,24 @@ def read_proof(text):
     return out
 
 
+LOOKS = ("type", "text", "x", "y", "width", "height", "strokeColor", "backgroundColor", "strokeStyle", "strokeWidth", "opacity", "angle", "startArrowhead", "endArrowhead", "link")
+
+
+def look(e):
+    """What a person sees of one element, and can change by hand. Older records stop after the ninth."""
+    more = {"opacity": e.get("opacity", 100), "angle": round(e.get("angle") or 0, 2), "link": None if "/blob/" in (e.get("link") or "") else e.get("link") or None}
+    return [more.get(k, e.get(k)) for k in LOOKS]
+
+
+def alike(a, b):
+    """Excalidraw moves things by a hair when it opens a file. That is not an edit."""
+    n = min(len(a), len(b))
+    return a[:2] == b[:2] and a[6:n] == b[6:n] and all(abs(p - q) <= 2 for p, q in zip(a[2:6], b[2:6]))
+
+
 def shape(path):
     """What a person can see in a drawing. Excalidraw rewrites a file when it is only opened, so bytes prove nothing."""
-    keep = ("type", "text", "x", "y", "width", "height", "strokeColor", "backgroundColor", "strokeStyle")
-    return {e["id"]: [e.get(k) for k in keep] for e in json.loads(path.read_text(encoding="utf-8"))["elements"] if not e.get("isDeleted")}
+    return {e["id"]: look(e) for e in json.loads(path.read_text(encoding="utf-8"))["elements"] if not e.get("isDeleted")}
 
 
 def title(e):
@@ -601,7 +708,7 @@ def edits(old, new):
     out += [f"removed {old[i][0]} {(old[i][1] or '')[:40]!r}" for i in old.keys() - new.keys()]
     for i in old.keys() & new.keys():
         a, b = old[i], new[i]
-        if a[:2] != b[:2] or a[6:] != b[6:] or any(abs(p - q) > 2 for p, q in zip(a[2:6], b[2:6])):
+        if not alike(a, b):
             out.append(f"changed {b[0]} {(b[1] or a[1] or '')[:40]!r}")
     return out
 
@@ -610,8 +717,10 @@ PRIVATE = {
     "an email address": r"[\w.+-]+@[\w-]+\.[A-Za-z]{2,}",
     "a phone number": r"(?<![\w.])\+\d(?:[ ().-]{0,2}\d){8,14}(?!\d)|(?<![\w.-])0\d{9,10}(?![\w-])",
     "an IP address": r"(?<![\d.])(?!127\.0\.0\.1|0\.0\.0\.0)(?:25[0-5]|2[0-4]\d|1?\d?\d)(?:\.(?:25[0-5]|2[0-4]\d|1?\d?\d)){3}(?![\d.])",
-    "a key or token": r"\b(?:sk|pk|rk)[-_][\w-]{16,}|\bgh[pousr]_\w{20,}|\bgithub_pat_\w{20,}|\bxox[abprs]-[\w-]{10,}|\bAKIA[A-Z0-9]{16}|\bAIza[\w-]{30,}|\beyJ[\w-]{10,}\.[\w-]{10,}|-----BEGIN"
-                      r"|(?<![\w/.-])(?=[A-Za-z0-9]*[a-z])(?=[A-Za-z0-9]*[A-Z])(?=[A-Za-z0-9]*\d)[A-Za-z0-9]{24,}(?![\w/.-])",
+    "a key or token": r"\b(?:sk|pk|rk)_(?:live|test)_\w{10,}|\bsk-(?=[\w-]*\d)[\w-]{16,}|\bnpm_[A-Za-z0-9]{30,}|\bglpat-[\w-]{15,}|\bwhsec_\w{16,}|\bSG\.[\w-]{16,}\.[\w-]{16,}|\bhf_[A-Za-z0-9]{25,}"
+                      r"|\bsbp_[a-f0-9]{30,}|\bsb_secret_\w{10,}|\bdop_v1_[a-f0-9]{30,}|\bGOCSPX-[\w-]{15,}|\bgh[pousr]_\w{20,}|\bgithub_pat_\w{20,}|\bxox[abprs]-[\w-]{10,}|\bAKIA[A-Z0-9]{16}|\bAIza[\w-]{30,}|\beyJ[\w-]{10,}\.[\w-]{10,}|-----BEGIN",
+    "what looks like a password": r"(?i:password|passwd|pwd|secret|token|api_?key)[\"']?\s*[=:]\s*[\"']?(?!process\b|env\b|os\b|import\b|config\b)(?=[^\s\"'<>{}$()]*\d)[^\s\"'<>{}$()]{8,}",
+    "a long code, maybe a key": r"(?<![\w/.-])(?=[A-Za-z0-9]*[a-z])(?=[A-Za-z0-9]*[A-Z])(?=[A-Za-z]*\d+[A-Za-z]+\d)[A-Za-z0-9]{24,}(?![\w/.-])|(?<![\w/.-])(?=[a-f]*\d)[a-f0-9]{64}(?![\w/.-])",
     "a licence key or card number": r"(?<![\w-])(?=[A-Z0-9-]*\d)(?:(?:[A-Z0-9]{5}-){3,}[A-Z0-9]{5}|(?:[A-Z0-9]{4}-){3,}[A-Z0-9]{4})(?![\w-])",
     "a login inside an address": r"\w+://[^/\s:@]+:[^/\s@]+@",
 }
@@ -621,7 +730,7 @@ NEVER = ("a key or token", "a licence key or card number", "a login inside an ad
 def people(root, project=""):
     """Full names from the project's Git history. Other people's names can't be recognised by a script."""
     names = {n.strip() for n in git("log", "--all", "-n", "5000", "--format=%an%n%cn", cwd=root).splitlines()}
-    return {n for n in names if len(n.split()) > 1 and "[" not in n and flat(n) not in flat(project)}
+    return {n for n in names if len(n.split()) > 1 and "[" not in n and not re.search(r"(?i)\bbot\b|^github\b|\bactions?$|automation", n) and flat(n) not in flat(project)}
 
 
 def private(text, names=(), allow=()):

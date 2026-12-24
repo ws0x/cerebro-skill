@@ -503,6 +503,8 @@ def main():
     code = s.find(known, root, repo)
     if not code:
         sys.exit("STOP: this project has no code yet. Run project.py new first.")
+    if args[:1] == ["save"]:
+        s.my_turn()
     note, was = known[code], s.blueprint(code)
     allow = []
     while args[:1] == ["save"] and "--allow" in args[:-1]:

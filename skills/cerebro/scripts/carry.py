@@ -6,27 +6,19 @@ Everything else is handed back, because guessing would lose somebody's work with
 import collections
 import copy
 
-KEEP = ("type", "text", "x", "y", "width", "height", "strokeColor", "backgroundColor", "strokeStyle")
+from shared import alike as same, look as seen
+
 DIGITS = "0123456789ABCDEFGHIJKLMNOPQRSTUVWXYZabcdefghijklmnopqrstuvwxyz"
-
-
-def seen(e):
-    return [e.get(k) for k in KEEP]
-
-
-def same(a, b):
-    """Excalidraw moves things by a hair when it opens a file. That is not an edit."""
-    return a[:2] == b[:2] and a[6:] == b[6:] and all(abs(p - q) <= 2 for p, q in zip(a[2:6], b[2:6]))
 
 
 def pairs(base, new):
     """Which element of the new drawing is which of the old one. Ids can't tell: they count up, so one new card shifts them."""
     left, found = collections.defaultdict(list), {}
     for e in new:
-        left[repr(seen(e))].append(e["id"])
+        left[repr(seen(e)[:9])].append(e["id"])
     for i, v in base.items():
-        if left[repr(v)]:
-            found[i] = left[repr(v)].pop(0)
+        if left[repr(v[:9])]:
+            found[i] = left[repr(v[:9])].pop(0)
     taken = set(found.values())
     words = lambda rows: {k: ids[0] for k, ids in rows.items() if len(ids) == 1}  # noqa: E731
     was, now = collections.defaultdict(list), collections.defaultdict(list)

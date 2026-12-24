@@ -45,23 +45,37 @@ img{{display:block;width:100%;height:auto;background:#fff;border:1px solid #dee2
 """
 
 
-def update(code, note, only=None):
+def update(code, note, only=None, allow=()):
     """Make the pictures (all, or only these files) and the page. Returns the page, or why there is none."""
     folder, there = s.DIAGRAMS / "_Share", s.files(code)
     small = lambda f: s.NOTES / f"{code} proof" / f"{code}-{s.FILE.match(f.name).group(2)}.webp"  # noqa: E731  what the page holds
     sys.path.insert(0, str(s.KIT))
     import render
+    wrong, names = [], s.people(s.here()[0], note["name"])
+    for f in list(there):  # a person may have typed a phone number into the drawing since it was saved
+        number = s.FILE.match(f.name).group(2)
+        try:
+            words = "\n".join(e["text"] for e in s.json.loads(f.read_text(encoding="utf-8"))["elements"] if e["type"] == "text" and not e.get("isDeleted"))
+        except (ValueError, KeyError):
+            words = None
+        if words is None or (shown := s.private(words, names, [*allow, *note["diagrams"].get(number, {}).get("allow", [])])):
+            wrong.append(f"{code}-{number} " + ("can't be read" if words is None else f"shows {shown[0]}. Not exported. Ask the user: take it out, or show it with share.py --allow \"exact text\""))
+            there.remove(f)
+    held = {f"{f.stem}" for f in s.files(code)} - {f.stem for f in there}
     wanted = [f for f in there if only is None or f in only or not (folder / f"{f.stem}.png").is_file() or not small(f).is_file()]
     folder.mkdir(exist_ok=True)
+    older = set()
     with tempfile.TemporaryDirectory(ignore_cleanup_errors=True) as t:  # a failed run leaves the old pictures alone
-        wrong = render.render(t, wanted, scale=2, share=True) if wanted else []
+        wrong += render.render(t, wanted, scale=2, share=True) if wanted else []
         for f in wanted:
             if (made := pathlib.Path(t) / f"{f.stem}.png").is_file():
                 small(f).parent.mkdir(parents=True, exist_ok=True)
                 small(f).write_bytes(made.with_suffix(".webp").read_bytes())
                 (folder / made.name).write_bytes(made.read_bytes())
+            else:
+                older.add(f)
     names = {f"{f.stem}.png" for f in there}
-    for old in [p for p in folder.glob(f"{code}-*.png") if p.name not in names]:
+    for old in [p for p in folder.glob(f"{code}-*.png") if p.name not in names and p.stem not in held]:
         old.unlink()  # a renamed or deleted diagram
     links, sections = "", ""
     for f in there:
@@ -73,7 +87,7 @@ def update(code, note, only=None):
         ask, label = html.escape(ASKS.get(d.get("mode"), "")), f"{code}-{number}"
         links += f'<a href="#{label}"><b>{label}</b>{title}<span>{ask}</span></a>'
         data = "data:image/webp;base64," + base64.b64encode(small(f).read_bytes()).decode()
-        when = f"Drawn {d['date']}." if d.get("date") else ""
+        when = "This picture is older than the diagram: the last one could not be made." if f in older else f"Drawn {d['date']}." if d.get("date") else ""
         sections += (f'<section id="{label}"><h2>{label}: {title}</h2><p>{ask} {when}</p>'
                      f'<img src="{data}" alt="{label}: {title}" onclick="this.style.width=this.style.width?\'\':\'auto\'"></section>')
     if not sections:
@@ -88,7 +102,8 @@ def update(code, note, only=None):
 
 
 def main():
-    if len(sys.argv) > 1:
+    allow = [b for a, b in zip(sys.argv[1:], sys.argv[2:]) if a == "--allow"]
+    if len(sys.argv) != 1 + 2 * len(allow):
         sys.exit(__doc__)
     s.need_folder()
     root, repo = s.here()
@@ -96,7 +111,7 @@ def main():
     code = s.find(known, root, repo)
     if not code:
         sys.exit("STOP: this project has no code yet. Run project.py new first.")
-    page, wrong = update(code, known[code])
+    page, wrong = update(code, known[code], allow=allow)
     for w in wrong:
         print("NO PICTURE:", w)
     print(f"Page: {page}\nPictures: {page.parent}" if page else "No page: there are no pictures yet.")

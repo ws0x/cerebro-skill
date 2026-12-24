@@ -4,6 +4,8 @@ python -I project.py                      the code, the diagrams so far, which m
 python -I project.py new ABC "Project Name"
 python -I project.py new ABC "Project Name" --adopt    ABC files exist already and they are this project's
 python -I project.py right 05             you compared diagram 05 with the code and it is still right, so it isn't marked again. --read-again when lines it cites changed
+python -I project.py back 05                          the version before the last save takes its place again. Once more undoes that
+python -I project.py relink ABC                       this project's server or folder changed, so it wasn't recognised any more
 python -I project.py rename "New Name"                 changes the name here and in the file names, and says which pictures still show the old one
 """
 import os
@@ -16,6 +18,13 @@ sys.dont_write_bytecode = True
 sys.path.insert(0, str(pathlib.Path(__file__).resolve().parent))
 import share  # noqa: E402
 import shared as s  # noqa: E402
+
+
+def changed_by_hand(record, drawing):
+    try:
+        return s.edits(s.json.loads(record.read_text(encoding="utf-8")), s.shape(drawing))
+    except (ValueError, KeyError, TypeError):
+        return ["it can't be read. The drive's version history or _Archive may have a good copy"]
 
 
 def freshness(root):
@@ -45,15 +54,19 @@ def freshness(root):
         if s.git("rev-parse", "--is-shallow-repository", cwd=root) == "true":
             return "NOT COMPARED: this copy holds only part of the history." + age
         return "ASK FIRST: the server now holds a different project with no shared history. This copy may be abandoned." + age
+    if s.git("rev-parse", "--is-shallow-repository", cwd=root) == "true":
+        return "BEHIND, or a short copy: this copy holds only part of the history, so nobody can count." + age
     newer = len(set(theirs) - set(mine))
     return (f"BEHIND: the server's main branch has {newer} commits this copy doesn't." if newer else "has everything on the server's main branch") + age
 
 
 s.need_folder()
 root, repo = s.here()
+if sys.argv[1:]:
+    s.my_turn()
 known = s.notes()
 code = s.find(known, root, repo)
-taken = sorted({m.group(1) for f in s.DIAGRAMS.glob("*.excalidraw") if (m := s.FILE.match(f.name))} | set(known))
+taken = sorted({m.group(1) for f in s.DIAGRAMS.glob("*.excalidraw") if (m := s.FILE.match(f.name))} | set(known) | s.DAMAGED)
 
 if sys.argv[1:2] == ["new"]:
     adopt = "--adopt" in sys.argv
@@ -68,6 +81,8 @@ if sys.argv[1:2] == ["new"]:
         sys.exit(f"STOP: the project name: {why}.")
     if len(new) != 3 or not (new.isascii() and new.isalpha() and new.isupper()):
         sys.exit("STOP: a code is 3 capital letters.")
+    if new in s.DAMAGED:
+        sys.exit(f"STOP: {new} has notes that can't be read. Get a good copy back first, or choose another code.")
     if new in taken and new not in known and not adopt:
         sys.exit(f"STOP: {new} files exist but have no notes. If they are this project's, add --adopt. If not, choose another code.")
     if new in known:
@@ -75,6 +90,37 @@ if sys.argv[1:2] == ["new"]:
     s.save_note(new, {"name": name, "repo": repo, "folder": str(root), "diagrams": {}})
     code, known = new, s.notes()
 
+elif sys.argv[1:2] == ["relink"]:
+    if len(sys.argv) != 3 or sys.argv[2] not in known:
+        sys.exit(f"Use: project.py relink ABC. Known: {', '.join(sorted(known))}")
+    if code:
+        sys.exit(f"STOP: this project already has the code {code}.")
+    code, note = sys.argv[2], known[sys.argv[2]]
+    drawn = [d["commit"] for d in note["diagrams"].values() if d.get("commit")]
+    if not s.same_folder(note["folder"], root) and not any(s.git("rev-parse", "--verify", "--quiet", c + "^{commit}", cwd=root) for c in drawn):
+        sys.exit(f"STOP: {code} was drawn in {note['folder']}, and none of its commits is in this project. It looks like another project.")
+    print(f"Joined: {code} was {note['repo'] or 'not on a server'} in {note['folder']}")
+    note |= {"repo": repo, "folder": str(root)}
+    s.save_note(code, note)
+
+elif sys.argv[1:2] == ["back"]:
+    number = sys.argv[2] if len(sys.argv) == 3 and code else ""
+    held = s.load(s.NOTES / f"{code} proof" / f"{code}-{number}.before.json", None) if number else None
+    if not held:
+        sys.exit(f"STOP: there is no version before the last save of {code}-{number}. Older ones are in _Archive." if number else "Use, inside a project that has this diagram: project.py back 05")
+    note = known[code]
+    s.remember(code, number, note)
+    for f in [f for f in s.files(code) if s.FILE.match(f.name).group(2) == number]:
+        print("Put away:", s.put_away(f))
+    note["diagrams"][number] = held["record"]
+    target = s.DIAGRAMS / s.file_name(code, number, note["name"], held["record"]["name"])
+    s.write(target, held["drawing"])
+    for x in s.BEFORE:
+        kept = s.NOTES / f"{code} proof" / f"{code}-{number}{x}"
+        s.write(kept, held["kept"][x]) if x in held["kept"] else kept.unlink(missing_ok=True)
+    s.save_note(code, note)
+    print("Back again:", target.name)
+    share.update(code, note, [target])
 elif sys.argv[1:2] == ["rename"]:
     if len(sys.argv) != 3 or not code:
         sys.exit('Use, inside a project that has a code: project.py rename "New Name"')
@@ -130,12 +176,17 @@ elif sys.argv[1:2] == ["right"]:
 elif len(sys.argv) > 1:
     sys.exit(__doc__)
 
+lost = [c for c, n in known.items() if not code and s.same_folder(n["folder"], root)]
 print("Folder:  ", root)
 print("Copy:    ", freshness(root))
 print("Kit:     ", s.KIT if (s.KIT / "kit.py").is_file() else f"MISSING at {s.KIT}. Install the skill again")
 print("Diagrams:", s.DIAGRAMS)
 if not code:
+    if lost:
+        print(f"Code:     none, but {lost[0]} ({known[lost[0]]['name']}) was drawn in this folder, on {known[lost[0]]['repo']}. The same project under a new address? Then: project.py relink {lost[0]}")
+        sys.exit()
     print("Code:     none yet. Taken:", ", ".join(taken) or "none")
+    print('Next:     when the first diagram is chosen: project.py new ABC "Project Name"')
     sys.exit()
 note = known[code]
 print(f"Code:     {code} ({note['name']})")
@@ -144,7 +195,7 @@ there = {s.FILE.match(f.name).group(2): f.name for f in s.files(code)}
 by_hand = []
 for n, d in sorted(note["diagrams"].items()):
     proof = s.NOTES / f"{code} proof" / f"{code}-{n}.md"
-    if n in there and (was := proof.with_name(f"{code}-{n}.shape.json")).is_file() and (did := s.edits(s.json.loads(was.read_text(encoding="utf-8")), s.shape(s.DIAGRAMS / there[n]))):
+    if n in there and (was := proof.with_name(f"{code}-{n}.shape.json")).is_file() and (did := changed_by_hand(was, s.DIAGRAMS / there[n])):
         by_hand.append(f"By hand: the user changed {code}-{n}: {'; '.join(did[:4])}{' ...' if len(did) > 4 else ''}")
     known = proof.read_text(encoding="utf-8") if proof.is_file() else ""
     print(f"  {there.pop(n, d['name'] + '  (file is gone)')} | {d['mode']} | {d['date']}{', still right on ' + d['right'] if d.get('right') else ''} | commit {d['commit'][:7] or 'none'} | {s.outdated(root, d, known)}")

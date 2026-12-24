@@ -116,6 +116,8 @@ def main():
     if not code:
         sys.exit("STOP: this project has no code yet. Run project.py new first.")
     path = s.NOTES / f"{code} findings.json"
+    if sys.argv[1:]:
+        s.my_turn()
     book, names = s.findings(code), s.people(root, known[code]["name"])
     old, today = book["findings"], f"{datetime.date.today():%Y-%m-%d}"
     args = sys.argv[1:]

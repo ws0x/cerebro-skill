@@ -110,7 +110,7 @@ python -I "SKILL/scripts/publish.py" ABC 05 "Login Journey" lifecycle TEMP/ABC-0
 
 Give only the purpose, 1 to 5 words. It becomes `ABC-05 - Project Name - Login Journey.excalidraw`.
 
-Always save this way. It draws again from the script, repeats the checks, refuses weak proof and private data, carries the user's own edits into the new version, links cards to their code on GitHub, makes the picture and page in `_Share`, and keeps the old version in `_Archive`. Refused? Fix the cause, not the wording.
+Always save this way. It draws again from the script, repeats the checks, refuses weak proof and private data, carries the user's own edits into the new version, links cards to their code on GitHub, makes the picture and page in `_Share`, and keeps the old version in `_Archive`: `project.py back 05` brings it back. Refused? Fix the cause, not the wording.
 
 If it says some of the user's edits don't fit any more, they win: bring them into your drawing, or ask. Use `--over-my-edits` only after they say yes to losing them, and `--allow "exact text"` only after they say yes to showing it. Write roles, not people's names: the script only knows names from Git.
 

@@ -4,6 +4,7 @@ python -I publish.py ABC 05 "Login Journey" lifecycle ABC-05.py ABC-05.md
 
 It runs the drawing script itself, so the script kept for the next update always makes the saved picture.
 A new number makes a new diagram. A used number updates that diagram and keeps the old one in _Archive.
+--replace: the number is used by another diagram, and the user wants this one there instead.
 --read-again: you read the changed lines behind the cards it names, and the cards are still right.
 Edits the user made by hand are carried into the new version. Refuses when the layout check fails, a card or arrow
 has no real proof, something private shows, or a hand edit no longer fits. Only after the user agreed: --over-my-edits to lose their edits,
@@ -33,7 +34,7 @@ sys.path.insert(0, str(s.KIT))
 import kit  # noqa: E402
 
 flat = s.flat
-HOME = re.compile(r"[A-Za-z]:[\\/]+Users[\\/]|/home/\w|/Users/\w")
+HOME = re.compile(r"[A-Za-z]:[\\/]+Users[\\/]|(?<![\w.)\]-])/(?:home|Users)/\w")
 
 
 def parts(elements, mode=""):
@@ -61,7 +62,7 @@ def parts(elements, mode=""):
 
 def links(elements, proof, root):
     """Make each card open the exact lines on GitHub. Only for files that are there in just this form."""
-    m = re.search(r"github\.com[:/]([\w.-]+/[\w.-]+?)(?:\.git)?/?$", s.git("remote", "get-url", "origin", cwd=root))
+    m = re.search(r"(?:github\.com[:/]|^(?:[\w.-]+@)?github[\w-]*:)([\w.-]+/[\w.-]+?)(?:\.git)?/?$", s.git("remote", "get-url", "origin", cwd=root))
     if not m:
         return None
     commit = s.git("rev-parse", "HEAD", cwd=root)
@@ -283,6 +284,7 @@ def main():
     ap.add_argument("--over-my-edits", action="store_true")
     ap.add_argument("--allow", action="append", default=[])
     ap.add_argument("--read-again", action="store_true")
+    ap.add_argument("--replace", action="store_true")
     a = ap.parse_args()
     s.need_folder()
     root, repo = s.here()
@@ -307,6 +309,13 @@ def main():
     if not old_files and not recorded and int(a.number) != following:
         sys.exit(f"NOT SAVED: the next free number is {a.code}-{following:02d}.")
 
+    if recorded and recorded["mode"] != a.mode and flat(recorded["name"]) != flat(a.purpose) and not a.replace:
+        sys.exit(f"NOT SAVED: {label} is '{recorded['name']}' ({recorded['mode']}). A new diagram gets {a.code}-{following:02d}. Only if this one takes its place, add --replace.")
+    try:
+        proof_text = a.proof.read_text(encoding="utf-8-sig")
+    except (OSError, ValueError) as e:
+        sys.exit(f"NOT SAVED: can't read the proof file {a.proof}: {e}")
+
     hold = tempfile.TemporaryDirectory(ignore_cleanup_errors=True)
     drawing = draw.make(a.script.resolve(), pathlib.Path(hold.name))
     elements = json.loads(drawing.read_text(encoding="utf-8"))["elements"]
@@ -317,7 +326,6 @@ def main():
         wrong.append(f"the 32px title must read '{label}: {note['name']}, {a.purpose.lower()}'. Only the part after the comma is free")
     if any(e["type"] in ("image", "frame", "embeddable") for e in elements):
         wrong.append("it contains an image. Draw it with shapes so it stays editable")
-    proof_text = a.proof.read_text(encoding="utf-8")
     names = s.people(root, note["name"])
     shown = s.private(text, names, a.allow)
     wrong += [f"the drawing shows {x}" for x in shown] + [f"the proof shows {x}" for x in s.private(proof_text, names, a.allow)]
@@ -352,6 +360,10 @@ def main():
     if wrong:
         sys.exit("NOT SAVED:\n" + "\n".join(f"- {w}" for w in wrong[:30]) + (f"\n- and {len(wrong) - 30} more" if len(wrong) > 30 else ""))
 
+    finish = s.my_turn()  # from here on another session waits
+    note = s.notes()[a.code]
+    if note["diagrams"].get(a.number) != recorded:
+        sys.exit(f"NOT SAVED: another session just saved {label}. Run project.py and look at it first.")
     linked = links(elements, proof, root)
     baseline, plain, kept_edits = s.NOTES / f"{a.code} proof" / f"{label}.shape.json", {e["id"]: carry.seen(e) for e in elements}, []
     extra_files = {}
@@ -360,7 +372,7 @@ def main():
             break
         if not baseline.is_file():
             sys.exit(f"NOT SAVED: {f.name} was not made by Cerebro, or its record is gone. Ask the user before replacing it.")
-        base, theirs = json.loads(baseline.read_text(encoding="utf-8")), json.loads(f.read_text(encoding="utf-8"))
+        base, theirs = s.load(baseline, {}), s.load(f, {})
         if not s.edits(base, s.shape(f)):
             continue
         elements, n, stuck = carry.carry(base, theirs["elements"], elements)
@@ -378,19 +390,13 @@ def main():
         if not fine:
             print("LOOK: with the user's edits the layout check finds the points below. Their edits stay. Tell them.\n" + said[-800:])
 
+    s.remember(a.code, a.number, note)
     now = datetime.datetime.now()
     target = s.DIAGRAMS / s.file_name(a.code, a.number, note["name"], a.purpose)
     tmp = target.with_name(target.name + ".tmp")
     shutil.copyfile(drawing, tmp)
     for f in old_files:
-        s.ARCHIVE.mkdir(exist_ok=True)
-        kept = s.ARCHIVE / f"{f.stem} ({now:%Y-%m-%d %H%M%S}).excalidraw"
-        again = 2
-        while kept.exists():  # two saves in one second
-            kept = s.ARCHIVE / f"{f.stem} ({now:%Y-%m-%d %H%M%S}, {again}).excalidraw"
-            again += 1
-        os.rename(f, kept)
-        print("Old version kept:", kept)
+        print("Old version kept:", s.put_away(f))
     os.replace(tmp, target)
     baseline.parent.mkdir(parents=True, exist_ok=True)
     s.write(baseline, json.dumps(plain, ensure_ascii=False))  # without their edits, so the next update finds them again
@@ -400,9 +406,13 @@ def main():
     commit = s.git("rev-parse", "HEAD", cwd=root)
     rests = s.sources(root, proof_text, a.mode)
     note["diagrams"][a.number] = {"name": a.purpose, "mode": a.mode, "date": f"{now:%Y-%m-%d}", "commit": commit} | rests
+    if a.allow:
+        note["diagrams"][a.number]["allow"] = a.allow
+    note["repo"] = note.get("repo") or repo
     if plan and a.mode in s.PLANS:
         note["diagrams"][a.number]["blueprint"] = s.plan_mark(plan, s.decisions(a.code).get(a.number))
     s.save_note(a.code, note)
+    finish()
     if loose:
         print(f"LOOK: {loose} arrows don't join two cards, so nobody checked their proof. Join them with d.link, or give d.arrow both ids.")
     whole = [f for t, p in proof.items() if t in cards for f in s.cited(p, root)[0] if not s.spans(p, f) and (recorded or {}).get("marks", {}).get(f, m := s.meaning(f, (root / f).read_bytes())) != m]
