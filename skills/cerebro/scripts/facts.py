@@ -149,11 +149,26 @@ class Py:
         packages = {f for f in folders if f + "/__init__.py" in known}
         above = {str(p) for f in folders for p in pathlib.PurePosixPath(f).parents} - {"."}  # backend/ in backend/app/main.py
         self.roots = sorted({""} | {f for f in folders | above if f not in packages} | {posixpath.dirname(p) for p in packages if posixpath.dirname(p) not in packages}, key=len, reverse=True)
+        place, starts = {r: n for n, r in enumerate(self.roots)}, collections.defaultdict(set)  # {first word of an import: the roots that have it}
+        for n in known:
+            if n.endswith(".py"):
+                parts = n[:-3].split("/")
+                for k, word in enumerate(parts):
+                    if (r := "/".join(parts[:k])) in place:
+                        starts[word].add(r)
+        self.starts = {w: sorted(rs, key=place.get) for w, rs in starts.items()}
+        self.found = {}
 
     def module(self, dotted, here):
-        path = dotted.replace(".", "/")
-        near = [r for r in self.roots if not r or here.startswith(r + "/")]
-        for r in near + [r for r in self.roots if r not in near]:
+        key = dotted, posixpath.dirname(here)
+        if key not in self.found:
+            self.found[key] = self.look(dotted.replace(".", "/"), here)
+        return self.found[key]
+
+    def look(self, path, here):
+        roots = self.starts.get(path.partition("/")[0], ())
+        inside = lambda r: not r or here.startswith(r + "/")  # noqa: E731
+        for r in [r for r in roots if inside(r)] + [r for r in roots if not inside(r)]:
             for c in (posixpath.join(r, path + ".py"), posixpath.join(r, path, "__init__.py")):
                 if c in self.known:
                     return c
@@ -193,11 +208,20 @@ JVM_TYPE = re.compile(MOD + r"(?:class|interface|object|record|typealias|@interf
 KT_REST = re.compile(MOD + r"(?:fun|val|var)\s+(?:<[^>\n]*>\s*)?(?:[\w<>?,* ]+\.)?(\w+)", re.M)
 
 
+def by_name(files):
+    """{file name: the paths that end in it}"""
+    out = collections.defaultdict(list)
+    for n in files:
+        out[posixpath.basename(n)].append(n)
+    return out
+
+
 class Names:
     """PHP, Kotlin and Java name what they use, not its file. So first learn which file declares which name."""
 
     def __init__(self, root, code):
         self.root, self.known, self.home, self.near, self.own = root, set(code), {}, collections.defaultdict(dict), {}
+        self.called = by_name(code)
         for n in code:
             if not n.endswith(NAMED):
                 continue
@@ -275,30 +299,30 @@ class Names:
         for c in (posixpath.join(posixpath.dirname(here), tail.lstrip("/")), tail.lstrip("/")):
             if (c := posixpath.normpath(c)) in self.known:
                 return c
-        ends = [n for n in self.known if n.endswith("/" + posixpath.normpath(tail).lstrip("./"))]
+        ends = [n for n in self.called.get(posixpath.basename(tail), ()) if n.endswith("/" + posixpath.normpath(tail).lstrip("./"))]
         return ends[0] if len(ends) == 1 else None
 
 
-CS_TYPE = re.compile(r"^\s*(?:\[[^\]\n]*\]\s*)*(?:(?:public|private|protected|internal|abstract|sealed|static|partial|readonly|ref|file|unsafe|new)\s+)*(?:class|interface|struct|enum|record(?:\s+(?:class|struct))?|delegate\s+[\w<>\[\],.? ]+?)\s+(\w+)", re.M)
+CS_TYPE = re.compile(r"^[ \t]*(?:\[[^\]\n]*\]\s*)*(?:(?:public|private|protected|internal|abstract|sealed|static|partial|readonly|ref|file|unsafe|new)\s+)*(?:class|interface|struct|enum|record(?:\s+(?:class|struct))?|delegate\s+[\w<>\[\],.? ]+?)\s+(\w+)", re.M)
 GO_TOP = re.compile(r"^(?:func\s+(?:\([^)\n]*\)\s*)?|type\s+|var\s+|const\s+)(\w+)", re.M)
 GO_GROUP = re.compile(r"^(?:var|const|type)\s*\(\n(.*?)^\)", re.M | re.S)  # var ( ... ) with one name a line
-SWIFT_TYPE = re.compile(r"^\s*(?:@\w+(?:\([^)\n]*\))?\s+)*(?:(?:public|private|fileprivate|internal|open|final|indirect)\s+)*(?:class|struct|enum|protocol|actor|typealias)\s+(\w+)", re.M)
-RUBY_TYPE = re.compile(r"^\s*(?:class|module)\s+((?:\w+::)*\w+)", re.M)
+SWIFT_TYPE = re.compile(r"^[ \t]*(?:@\w+(?:\([^)\n]*\))?\s+)*(?:(?:public|private|fileprivate|internal|open|final|indirect)\s+)*(?:class|struct|enum|protocol|actor|typealias)\s+(\w+)", re.M)
+RUBY_TYPE = re.compile(r"^[ \t]*(?:class|module)\s+((?:\w+::)*\w+)", re.M)
 
 
 class More:
     """Go, C#, Rust, Dart, Ruby, Swift, C and C++. Each finds its files in its own way, so each has a method."""
 
     def __init__(self, root, names, code):
-        self.root, self.known, self.lost = root, set(code), collections.defaultdict(list)
+        self.root, self.known, self.lost, self.called = root, set(code), collections.defaultdict(list), by_name(code)
         self.of = {e: [n for n in code if n.endswith(e)] for e in MORE}
         self.manifest = [n for n in names if posixpath.basename(n) in ("go.mod", "pubspec.yaml", "Cargo.toml")]
 
     @functools.lru_cache(None)
     def text(self, name):
-        return Names.bare(name if not name.endswith((".rb", ".dart")) else "x.rs", read(self.root / name)) if not name.endswith(".rb") else re.sub(r"(?m)^\s*#[^\n]*", "", read(self.root / name))
+        return Names.bare(name if not name.endswith(".dart") else "x.rs", read(self.root / name)) if not name.endswith(".rb") else re.sub(r"(?m)^\s*#[^\n]*", "", read(self.root / name))
 
-    def named(self, pattern, folder=lambda n: n):
+    def named(self, pattern):
         """{line of every manifest that matches: its folder}"""
         return {m.group(1): posixpath.dirname(n) for n in self.manifest if (m := re.search(pattern, read(self.root / n), re.M))}
 
@@ -318,7 +342,7 @@ class More:
     def go(self, name, text):
         mods, body = self.named(r"^module\s+(\S+)"), re.sub(r"(?m)^package\s+\w+", "", self.text(name))
         found = [self.go_names[posixpath.dirname(name)].get(w) for w in sorted(set(re.findall(r"(?<![\w.])([A-Za-z_]\w*)", body)))]
-        block = "\n".join(re.findall(r"^import\s*(?:\((.*?)\)|([^\n]+))", text, re.S | re.M) and ["".join(x) for x in re.findall(r"^import\s*(?:\((.*?)\)|([^\n]+))", text, re.S | re.M)])
+        block = "\n".join(["".join(x) for x in re.findall(r"^import\s*(?:\((.*?)\)|([^\n]+))", text, re.S | re.M)])
         for alias, spec in re.findall(r"""(?:([\w.]+)\s+)?["`]([^"`\n]+)["`]""", block):
             for mod, folder in mods.items():
                 if spec != mod and not spec.startswith(mod + "/"):
@@ -454,7 +478,7 @@ class More:
         found = []
         for spec in re.findall(r"""^\s*#\s*include\s*"([^"\n]+)\"""", text, re.M):
             near = posixpath.normpath(posixpath.join(posixpath.dirname(name), spec))
-            ends = [near] if near in self.known else [n for n in self.known if n == spec or n.endswith("/" + posixpath.normpath(spec).lstrip("./"))]
+            ends = [near] if near in self.known else [n for n in self.called.get(posixpath.basename(spec), ()) if n == spec or n.endswith("/" + posixpath.normpath(spec).lstrip("./"))]
             found += ends if len(ends) == 1 else []
             if not ends:
                 self.lost[name].append(spec)

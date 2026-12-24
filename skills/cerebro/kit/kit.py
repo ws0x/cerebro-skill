@@ -125,6 +125,11 @@ class D:
         for c,a,b in reversed(chips):
             a,b=str(a),str(b);w=max(tw(a,14),tw(b,16))+30;X-=w;st,bg,tx,_=_colour(c);g=[f"c{s.n}"]
             s.rect(X,-92,w,60,st,bg,g=g);s.text(X+w/2,-84,a,14,tx,"center",g=g);s.text(X+w/2,-62,b,16,tx,"center",g=g);X-=14
+    def legend(s,y,extra=()):  # older drawing scripts use it. New ones take key()
+        x=0
+        for c,gap,t in [("blue",0,"Solid: the step to follow"),("red",1,"Dashed red: missing or not proven yet"),*extra]:
+            s.rect(x,y,34,22,C[c][0],"#ffffff" if gap else C[c][1],strokeStyle="dashed" if gap else "solid");s.text(x+44,y+1,t,16,"#757575");x+=44+tw(t,16)+36
+        s.text(1560,y+1,"____ = fill in together with your colleague",16,"#757575","right")
     def lanes(s,y,L,steps,cols,x=0,w=1560,lw=150,dash=False):
         """L: (name,color,icon); steps: dict(l,c,card,to=[(idx,label)]). dash=True: an arrow from or to a dashed card is dashed too. d.placed holds the cards"""
         def goal(n,t):

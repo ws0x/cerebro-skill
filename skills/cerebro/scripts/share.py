@@ -70,8 +70,8 @@ def update(code, note, only=None, allow=()):
         for f in wanted:
             if (made := pathlib.Path(t) / f"{f.stem}.png").is_file():
                 small(f).parent.mkdir(parents=True, exist_ok=True)
-                small(f).write_bytes(made.with_suffix(".webp").read_bytes())
-                (folder / made.name).write_bytes(made.read_bytes())
+                s.write(small(f), made.with_suffix(".webp").read_bytes())
+                s.write(folder / made.name, made.read_bytes())
             else:
                 older.add(f)
     names = {f"{f.stem}.png" for f in there}
@@ -111,6 +111,15 @@ def main():
     code = s.find(known, root, repo)
     if not code:
         sys.exit("STOP: this project has no code yet. Run project.py new first.")
+    if allow:  # the user said yes, so nobody asks again at the next save
+        finish = s.my_turn()
+        known = s.notes()
+        for f in s.files(code):
+            text, d = f.read_text(encoding="utf-8"), known[code]["diagrams"].get(s.FILE.match(f.name).group(2))
+            if d and (new := [t for t in allow if s.json.dumps(t, ensure_ascii=False)[1:-1] in text and t not in d.get("allow", [])]):
+                d["allow"] = d.get("allow", []) + new
+        s.save_note(code, known[code])
+        finish()
     page, wrong = update(code, known[code], allow=allow)
     for w in wrong:
         print("NO PICTURE:", w)

@@ -23,7 +23,7 @@ import shared as s  # noqa: E402
 
 def changed_by_hand(record, drawing):
     try:
-        return s.edits(s.json.loads(record.read_text(encoding="utf-8")), s.shape(drawing))
+        return s.edits(s.kept_shape(record), s.shape(drawing))
     except (ValueError, KeyError, TypeError):
         return ["it can't be read. The drive's version history or _Archive may have a good copy"]
 
@@ -134,7 +134,7 @@ elif sys.argv[1:2] == ["rename"]:
             to = f.with_name(s.file_name(code, number, sys.argv[2], note["diagrams"][number]["name"]))
             if to.name != f.name:
                 moves.append((f, to))
-    if clash := [to.name for _, to in moves if to.exists()] or (len({to for _, to in moves}) < len(moves) and ["two files with one number"]):
+    if clash := [to.name for f, to in moves if to.exists() and not to.samefile(f)] or (len({to for _, to in moves}) < len(moves) and ["two files with one number"]):
         sys.exit(f"STOP: nothing renamed. In the way: {', '.join(clash)}")
     for f, to in moves:
         os.rename(f, to)
@@ -175,7 +175,7 @@ elif sys.argv[1:2] == ["right"]:
                 print(f"'{t}' cites {f}:{a}, which now reads: {' / '.join(x.strip() for x in s.rows((root / f).read_bytes())[a - 1:b][:3])[:160]}")
     s.write(kept, text)
     s.write(kept.with_name(f"{code}-{number}.lines.json"), s.json.dumps(s.quotes(root, text), ensure_ascii=False))
-    d |= {"commit": s.git("rev-parse", "HEAD", cwd=root), "right": f"{time.strftime('%Y-%m-%d')}"} | s.sources(root, text, d.get("mode", ""))
+    d |= {"commit": s.git("rev-parse", "HEAD", cwd=root), "right": f"{time.strftime('%Y-%m-%d')}", "saved": time.time_ns()} | s.sources(root, text, d.get("mode", ""))
     s.save_note(code, known[code])
     print(f"{code}-{number} is confirmed as still right today.")
 elif len(sys.argv) > 1:

@@ -1,5 +1,6 @@
 """Where things live, and the project notes. The notes sit beside the diagrams so a skill update can't wipe them."""
 import atexit
+import collections
 import contextlib
 import difflib
 import hashlib
@@ -71,8 +72,8 @@ def need_folder():
 
 def bad_name(name):
     """Why this can't be part of a file name on every system, or None."""
-    if not 1 <= len(name.split()) <= 5 or len(name) > 60 or name != " ".join(name.split()):
-        return "use 1 to 5 plain words"
+    if not 1 <= len(name.split()) <= 5 or len(name) > 60 or len(name.encode()) > 100 or name != " ".join(name.split()):
+        return "use 1 to 5 plain words, not too long"
     if re.search(r'[<>:"/\\|?*\x00-\x1f]', name) or name.endswith("."):
         return 'it can\'t hold < > : " / \\ | ? * or end with a dot'
 
@@ -104,7 +105,10 @@ def write(path, text):
     """Through a temporary file, so a crash never leaves half a file."""
     path.parent.mkdir(parents=True, exist_ok=True)
     tmp = path.with_name(f"{path.name}.{os.getpid()}.tmp")
-    tmp.write_text(text, encoding="utf-8", newline="\n")
+    if isinstance(text, bytes):
+        tmp.write_bytes(text)
+    else:
+        tmp.write_text(text, encoding="utf-8", newline="\n")
     os.replace(tmp, path)
 
 
@@ -201,7 +205,7 @@ def put_away(f):
     return kept
 
 
-BEFORE = (".shape.json", ".md", ".py", ".lines.json")
+BEFORE = (".shape.json", ".looks.json", ".md", ".py", ".lines.json")
 
 
 def snapshot(code, number, note):
@@ -232,6 +236,9 @@ def find(all_notes, root, repo):
     """By GitHub name first, because worktrees and other computers use other folders. A worktree also belongs to its main folder."""
     shared = pathlib.Path(git("rev-parse", "--path-format=absolute", "--git-common-dir", cwd=root) or root)
     folders = [root] + ([shared.parent] if shared.name == ".git" else [])
+    for code, n in all_notes.items():  # a code of its own comes before the one of its main folder
+        if not (repo and n.get("repo")) and same_folder(n["folder"], root):
+            return code
     for code, n in all_notes.items():
         if (repo and n.get("repo") == repo) or (not (repo and n.get("repo")) and any(same_folder(n["folder"], f) for f in folders)):
             return code
@@ -310,7 +317,11 @@ def cited(text, root):
         if path.startswith("/") or ".." in path.split("/"):
             continue
         inside, here = "/" in path.strip("/") or path.endswith("/"), root / path
-        if here.is_file() and (inside or re.search(r"[.A-Z]", path)):
+        try:
+            is_file, is_dir = here.is_file(), here.is_dir()
+        except (OSError, ValueError):  # no system has a name this long, so it is a text
+            continue
+        if is_file and (inside or re.search(r"[.A-Z]", path)):
             real = here.resolve().as_posix()
             if real.lower().endswith("/" + path.lower()) and not real.endswith("/" + path):  # Windows doesn't care, a server does
                 wrong.append(f"{path} is written {real[-len(path):]}")
@@ -326,7 +337,7 @@ def cited(text, root):
                 wrong += [f"{path} has no line {b}, it ends at {len(lines)}" for _, b in said if b > len(lines)][:1]
                 wrong += [f"{path}: {b} comes before {a}" for a, b in said if b < a]
                 wrong += [f"line {a} of {path} is empty" for a, b in said if 0 < a <= b <= len(lines) and not any(x.strip() for x in lines[a - 1:b])]
-        elif inside and here.is_dir():
+        elif inside and is_dir:
             folders.append(path.rstrip("/") + "/")
         else:
             host = "." in path.split("/")[0].strip(".")  # example.com/page.html is an address
@@ -557,7 +568,8 @@ def aligned(old, new):
         tail += 1
     out = {n: n for n in range(head)} | {len(old) - 1 - n: len(new) - 1 - n for n in range(tail)}
     a, b = old[head:len(old) - tail], new[head:len(new) - tail]
-    for block in difflib.SequenceMatcher(None, a, b, len(a) + len(b) > 4000).get_matching_blocks() if a and b else []:
+    often = {x for x, n in collections.Counter(b).items() if n > 100}  # a line such as } says nothing about where we are, and there are many
+    for block in difflib.SequenceMatcher(often.__contains__, a, b, len(a) + len(b) > 4000).get_matching_blocks() if a and b else []:
         out |= {head + block.a + n: head + block.b + n for n in range(block.size)}
     return out
 
@@ -586,7 +598,7 @@ def follow(root, saved):
 def kept_lines(code, number, diagram, root):
     """The fingerprints saved with a diagram. For one from an older Cerebro: from the commit it was drawn at, where that tells."""
     path = NOTES / f"{code} proof" / f"{code}-{number}.lines.json"
-    if path.is_file():
+    if path.is_file() and "saved" in diagram:  # else an older Cerebro saved it again since
         return json.loads(path.read_text(encoding="utf-8"))
     proof, commit, marks = path.with_name(f"{code}-{number}.md"), diagram.get("commit"), diagram.get("marks") or {}
     if not proof.is_file() or not commit:
@@ -670,12 +682,14 @@ def read_proof(text):
     return out
 
 
-LOOKS = ("type", "text", "x", "y", "width", "height", "strokeColor", "backgroundColor", "strokeStyle", "strokeWidth", "opacity", "angle", "startArrowhead", "endArrowhead", "link")
+LOOKS = ("type", "text", "x", "y", "width", "height", "strokeColor", "backgroundColor", "strokeStyle", "strokeWidth", "opacity", "angle", "startArrowhead", "endArrowhead", "link",
+         "fillStyle", "roughness", "roundness", "fontFamily", "fontSize", "textAlign", "points")
 
 
 def look(e):
     """What a person sees of one element, and can change by hand. Older records stop after the ninth."""
-    more = {"opacity": e.get("opacity", 100), "angle": round(e.get("angle") or 0, 2), "link": None if "/blob/" in (e.get("link") or "") else e.get("link") or None}
+    more = {"opacity": e.get("opacity", 100), "angle": round(e.get("angle") or 0, 2), "link": None if "/blob/" in (e.get("link") or "") else e.get("link") or None,
+            "roundness": bool(e.get("roundness")), "points": [[round(x), round(y)] for x, y in e.get("points") or ()] if e["type"] == "arrow" else None}
     return [more.get(k, e.get(k)) for k in LOOKS]
 
 
@@ -684,7 +698,25 @@ def alike(a, b):
     n = min(len(a), len(b))
     if len(a) == 9 < len(b) and (b[LOOKS.index("angle")] or b[LOOKS.index("link")]):  # an older record didn't keep these, and the kit makes neither
         return False
+    if n == len(LOOKS):
+        p, q = a[-1] or [], b[-1] or []
+        if len(p) != len(q) or any(abs(x - y) > 2 for one, two in zip(p, q) for x, y in zip(one, two)):
+            return False
+        n -= 1
     return a[:2] == b[:2] and a[6:n] == b[6:n] and all(abs(p - q) <= 2 for p, q in zip(a[2:6], b[2:6]))
+
+
+def keep_shape(path, looks):
+    """What a drawing looked like when it was saved. The first nine fields stay in their own file, so version 1.1.0 can read it too."""
+    write(path, json.dumps({i: v[:9] for i, v in looks.items()}, ensure_ascii=False))
+    write(path.with_name(path.name.replace(".shape.", ".looks.")), json.dumps(looks, ensure_ascii=False))
+
+
+def kept_shape(path):
+    base, more = json.loads(path.read_text(encoding="utf-8")), {}
+    with contextlib.suppress(OSError, ValueError):
+        more = json.loads(path.with_name(path.name.replace(".shape.", ".looks.")).read_text(encoding="utf-8"))
+    return more if {i: v[:9] for i, v in more.items()} == {i: v[:9] for i, v in base.items()} else base  # 1.1.0 writes only the first
 
 
 def shape(path):
@@ -719,7 +751,7 @@ def edits(old, new):
 
 
 PRIVATE = {
-    "an email address": r"[\w.+-]+@[\w-]+\.[A-Za-z]{2,}",
+    "an email address": r"(?<![\w.+-])[\w.+-]{1,64}@[\w-]{1,63}\.[A-Za-z]{2,}",
     "a phone number": r"(?<![\w.])\+\d(?:[ ().-]{0,2}\d){8,14}(?!\d)|(?<![\w.-])0\d{9,10}(?![\w-])",
     "an IP address": r"(?<![\d.])(?!127\.0\.0\.1|0\.0\.0\.0)(?:25[0-5]|2[0-4]\d|1?\d?\d)(?:\.(?:25[0-5]|2[0-4]\d|1?\d?\d)){3}(?![\d.])",
     "a key or token": r"\b(?:sk|pk|rk)_(?:live|test)_\w{10,}|\bsk-(?=[\w-]*\d)[\w-]{16,}|\bnpm_[A-Za-z0-9]{30,}|\bglpat-[\w-]{15,}|\bwhsec_\w{16,}|\bSG\.[\w-]{16,}\.[\w-]{16,}|\bhf_[A-Za-z0-9]{25,}"
@@ -727,7 +759,7 @@ PRIVATE = {
     "what looks like a password": r"(?i:password|passwd|pwd|(?<![A-Za-z])pass|secret|token|(?:api|access|private)_?key)(?!(?i:iz|[\w-]*(?:name|path|file|dir|type)\b))[\w-]*[\"']?\s*[=:]\s*[\"']?(?!process\b|env\b|os\b|import\b|config\b)(?!\.{0,2}/?[a-z_-]+/|[A-Za-z_]\w*\[\w*\])(?=[^\s\"'<>{}$()]*\d)(?=[^\s\"'<>{}$()]*[A-Za-z])[^\s\"'<>{}$()]{8,}|\b(?i:bearer)\s+(?=[\w.~+/-]*\d)[\w.~+/-]{20,}",
     "a long code, maybe a key": r"(?<![\w/.-])(?=[A-Za-z0-9]*[a-z])(?=[A-Za-z0-9]*[A-Z])(?=[A-Za-z]*\d+[A-Za-z]+\d)[A-Za-z0-9]{24,}(?![\w/.-])|(?<![\w/.-])(?=[a-f]*\d)[a-f0-9]{64}(?![\w/.-])",
     "a licence key or card number": r"(?<![\w-])(?=[A-Z0-9-]*\d)(?:(?:[A-Z0-9]{5}-){3,}[A-Z0-9]{5}|(?:[A-Z0-9]{4}-){3,}[A-Z0-9]{4})(?![\w-])",
-    "a login inside an address": r"\w+://[^/\s:@]*:(?!(?i:password|passwd|pass|pwd|secret|example|changeme|x+|\*+|\.{3}|<[^>\s]*>|\$?\{[^}\s]*\}|\$\w+)@)[^/\s@]+@",
+    "a login inside an address": r"\b[A-Za-z][\w+.-]{0,20}://[^/\s:@]*:(?!(?i:password|passwd|pass|pwd|secret|example|changeme|x+|\*+|\.{3}|<[^>\s]*>|\$?\{[^}\s]*\}|\$\w+)@)[^/\s@]+@",
 }
 MAYBE_KEY = ("what looks like a password", "a long code, maybe a key")
 NEVER = ("a key or token", "a licence key or card number", "a login inside an address")

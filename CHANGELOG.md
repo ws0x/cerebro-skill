@@ -33,11 +33,17 @@ Thirty improvements after a full look at every mode and script, and a stricter `
 **Nothing gets lost**
 - Two sessions can save at the same time
 - A used number isn't taken by a different kind of diagram, unless you say `--replace`. `project.py back 05` brings the last version back
-- Links, line widths, turns, opacity and arrowheads you change by hand are kept
+- Links, line widths, turns, opacity, arrowheads, fill patterns, fonts and the way of an arrow are kept when you change them by hand
 - One damaged file no longer stops everything. `project.py relink ABC` joins a project whose address changed
 - More kinds of keys are caught, also in what you typed by hand before sharing. Names that only look like keys pass
 
-Diagrams made with 1.1.0 keep working. Their lines get fingerprints at the next save.
+**Quicker and tougher**
+- Projects with thousands of Python or C files are read in seconds instead of minutes, and long lines or thousands of blank lines no longer hold it up
+- A drawing script can't reach files, settings or other programs, and an endless one is stopped
+- A drawing that is open in another program is left as it was, with a message
+
+Diagrams made with 1.1.0 keep working. Their lines get fingerprints at the next save. A computer that still has 1.1.0 can use the same diagrams folder.
+A text such as an address that you once allowed on a picture is asked about once more. Your answer is kept: `share.py --allow "exact text"`.
 
 ### A stricter `blueprint`
 

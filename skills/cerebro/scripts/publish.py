@@ -171,8 +171,8 @@ OWN = {"install", "add", "create", "init", "exec", "test", "start", "ci", "updat
 def no_command(elements, root):
     """start: (commands on the picture that no file of the project defines, commands nobody can check here)."""
     project = facts.Project(root, links=False)
-    there = {c.removeprefix("npm run ").partition(" ")[2] or c.removeprefix("npm run ") for c, _, _ in leads.collect(project)["run"]}
-    tools = {c.split()[0] for c, _, _ in leads.collect(project)["run"]}
+    run = [c for c, _, _ in leads.collect(project)["run"]]
+    there, tools = {c.removeprefix("npm run ").partition(" ")[2] or c.removeprefix("npm run ") for c in run}, {c.split()[0] for c in run}
     installed = {w for n in project.names if n.endswith("package.json") and isinstance(p := facts.loose_json(root / n), dict) for k in ("dependencies", "devDependencies") for d in (p.get(k) if isinstance(p.get(k), dict) else ()) for w in (d, d.rpartition("/")[2])}
     wrong, ask = set(), set()
     for text in (" ".join(e["text"].split()) for e in elements if e["type"] == "text" and e["strokeColor"] != RED):  # a red card may say that a command is not there
@@ -310,7 +310,7 @@ def stale(code, number, diagram, root, proof_text, elements):
     if not diagram or not was_shape.is_file():
         return []
     now = s.read_proof(proof_text)
-    words = {flat(v[1]) for v in json.loads(was_shape.read_text(encoding="utf-8")).values() if v[1]}
+    words = {flat(v[1]) for v in s.kept_shape(was_shape).values() if v[1]}
     said, boxes = {}, s.boxes(elements)
     for e in elements:
         if e["type"] == "text" and (g := next((g for g in e["groupIds"] if g in boxes), None)):
@@ -424,7 +424,8 @@ def main():
             break
         if not baseline.is_file():
             sys.exit(f"NOT SAVED: {f.name} was not made by Cerebro, or its record is gone. Ask the user before replacing it.")
-        base, theirs = s.load(baseline, {}), s.load(f, {})
+        s.load(baseline, {})  # stops when it is damaged
+        base, theirs = s.kept_shape(baseline), s.load(f, {})
         if not s.edits(base, s.shape(f)):
             continue
         elements, n, stuck = carry.carry(base, theirs["elements"], elements)
@@ -448,16 +449,28 @@ def main():
         if not fine:
             print("LOOK: with the user's edits the layout check finds the points below. Their edits stay. Tell them.\n" + said[-800:])
 
-    s.remember(a.code, a.number, note)
+    before = s.NOTES / f"{a.code} proof" / f"{label}.before.json"
+    was = before.read_bytes() if before.is_file() else None
+    s.remember(a.code, a.number, note)  # first, so a crash in the middle can be undone
     now = datetime.datetime.now()
     target = s.DIAGRAMS / s.file_name(a.code, a.number, note["name"], a.purpose)
     tmp = target.with_name(target.name + ".tmp")
     shutil.copyfile(drawing, tmp)
-    for f in old_files:
-        print("Old version kept:", s.put_away(f))
-    os.replace(tmp, target)
+    moved = []
+    try:
+        for f in old_files:
+            moved.append((f, s.put_away(f)))
+        os.replace(tmp, target)
+    except OSError as e:  # Windows doesn't move a file that another program holds
+        for f, kept in moved:
+            os.replace(kept, f)
+        tmp.unlink(missing_ok=True)
+        s.write(before, was) if was is not None else before.unlink(missing_ok=True)
+        sys.exit(f"NOT SAVED: can't replace {target.name}. Is it open in another program? Close it and try again. ({e.strerror})")
+    for _, kept in moved:
+        print("Old version kept:", kept)
     baseline.parent.mkdir(parents=True, exist_ok=True)
-    s.write(baseline, json.dumps(plain, ensure_ascii=False))  # without their edits, so the next update finds them again
+    s.keep_shape(baseline, plain)  # without their edits, so the next update finds them again
     s.write(baseline.with_name(f"{label}.md"), proof_text)
     s.write(baseline.with_name(f"{label}.py"), script_text)
     s.write(baseline.with_name(f"{label}.lines.json"), json.dumps(s.quotes(root, proof_text), ensure_ascii=False))

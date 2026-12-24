@@ -1,0 +1,39 @@
+"""Long files, slow patterns, and moving up from version 1.1.0: python -X utf8 tests/test_upgrade.py"""
+from saved import *
+sys.path.insert(0,str(SK/"scripts"));import shared as s,carry
+load=lambda f: json.loads(f.read_text("utf-8"));E0={"type":"rectangle","x":0,"y":0,"width":9,"height":9}
+A0={"type":"arrow","x":0,"y":0,"width":90,"height":40,"points":[[0,0],[50,0],[50,40],[90,40]]}
+for name,e,change in [("a hatched fill",E0,{"fillStyle":"hachure"}),("rougher lines",E0,{"roughness":2}),("another font",dict(E0,type="text",text="x",fontFamily=5),{"fontFamily":6}),("an arrow led another way",A0,{"points":[[0,0],[20,0],[20,40],[90,40]]}),("an arrow with one more bend",A0,{"points":[[0,0],[90,40]]})]:
+    ok("seen as an edit: "+name,bool(s.edits({"a":s.look(dict(e,fillStyle=e.get("fillStyle","solid"),roughness=1))},{"a":s.look(dict(e,fillStyle="solid",roughness=1)|change)})))
+ok("a hair's difference in an arrow is none",not s.edits({"a":s.look(A0)},{"a":s.look(dict(A0,points=[[0,0],[51,0],[50,41],[90,40]]))}))
+ok("a record of 15 fields still fits",not s.edits({"a":s.look(E0)[:15]},{"a":s.look(E0)}))
+import facts,leads,time
+def quick(name,f,limit=5):
+    t0=time.time();f();took=time.time()-t0;ok("quick enough: "+name,took<limit,f"{took:.1f} s")
+YML=[rx for k,e,rx in leads.FIND if ".yml" in e][0]
+quick("blank lines in YAML",lambda: list(YML.finditer("\n"*20000)));quick("one long blank line in YAML",lambda: list(YML.finditer(" "*200000)))
+ok("cron is still found",[m.group(3) for m in YML.finditer("on:\n  schedule:\n    - cron: '5 4 * * *'\n\n\n  cron: 1 2 3 4 5\n")]==["5 4 * * *","1 2 3 4 5"])
+quick("one long word looked through for private things",lambda: s.private("a"*40000))
+quick("blank lines in C# and Swift",lambda: (facts.CS_TYPE.findall("\n"*20000),facts.SWIFT_TYPE.findall("\n"*20000)))
+quick("two lists of braces",lambda: s.aligned(["{","}"]*950,["}","{","{","}"]*475))
+ok("moved lines are followed past braces",s.aligned(["x","}","a","}","b"],["}","a","}","b"])[4]==3)
+names=[f"d{n%500}/m{n}.py" for n in range(5000)];p=facts.Py(set(names))
+quick("5000 Python files without packages",lambda: [p.module(w,h) for h in names for w in ("os","numpy.linalg",f"m{int(h.split('m')[-1][:-3])}")])
+ok("a neighbour first, then anywhere",p.module("m7","d7/m507.py")=="d7/m7.py" and p.module("m8","d7/m507.py")=="d8/m8.py" and p.module("os","d7/m507.py") is None)
+ok("a very long word in a proof is a text",s.cited("`"+"x"*300+"/y.ts`",D)[0]==[])
+ok("a name too long for a file on Linux",bool(s.bad_name("日"*58)) and not s.bad_name("日本語の店"))
+# --- moving up from 1.1.0, and living beside it
+def old_kit(e):  # 1.1.0 kept nine fields, and put the box of a tag elsewhere
+    return {x["id"]: s.look(x)[:9] for x in e}
+R=lambda i,x,w=30,c="#111111",t="rectangle",**k: dict({"id":i,"type":t,"x":x,"y":0,"width":w,"height":20,"strokeColor":c,"backgroundColor":"#fff","strokeStyle":"solid","strokeWidth":1,"groupIds":[]},**k)
+was=[R("a",0,200),R("t",50)];newer=[R("a",0,200),R("t",14)]
+out,kept,stuck=carry.carry(old_kit(was),[R("a",300,200),R("t",350)],newer);ok("a card with a tag, dragged before the upgrade",not stuck and [e["x"] for e in out]==[300,314],str((stuck,[e["x"] for e in out])))
+out,kept,stuck=carry.carry(old_kit(was),[],newer);ok("and one that was deleted leaves nothing",not out and not stuck,str(out))
+N={"AAA":{"folder":str(P),"repo":"","diagrams":{}},"BBB":{"folder":str(T/"wt"),"repo":"","diagrams":{}}};git("worktree","add","-q",str(T/"wt"))
+ok("a worktree with its own code",s.find(N,T/"wt","")=="BBB" and s.find({"AAA":N["AAA"]},T/"wt","")=="AAA" and s.find(N,P,"")=="AAA")
+f=T/"X.shape.json";full={"a":s.look(E0)};s.keep_shape(f,full);ok("1.1.0 finds the nine fields it knows",len(load(f)["a"])==9 and s.kept_shape(f)==full)
+f.write_text(json.dumps({"a":s.look(dict(E0,x=70))[:9]}),"utf-8");ok("what 1.1.0 saved since then counts",s.kept_shape(f)["a"][2]==70)
+c,o=pub("03",'K("blue","mail","Help","help@bakery.example")',"- Help => src/a/one.ts:1","design","--allow","help@bakery.example");NF=D/"_Cerebro/TST.json";n=load(NF);n["diagrams"]["03"].pop("allow",None);NF.write_text(json.dumps(n),"utf-8")
+c,o2=run("share.py");ok("an old diagram with an address is asked about","help" in o2 and "Not exported" in o2,o+o2)
+c,o=run("share.py","--allow","help@bakery.example");ok("and the answer is kept",load(NF)["diagrams"]["03"].get("allow")==["help@bakery.example"],o);c,o=run("share.py");ok("so nobody asks again","Not exported" not in o,o)
+done()

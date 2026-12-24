@@ -23,7 +23,7 @@ import shared as s  # noqa: E402
 READ = facts.ALL + (".yml", ".yaml", ".toml", ".sql", ".prisma", ".rake", ".gradle", ".xml", ".json", ".sh", ".tf", ".bicep", ".mk")
 VERB = r"get|post|put|patch|delete|all"
 # (kind, files, what to find). Group 1 is what gets printed, group 2 comes in front of it
-FIND = [(kind, ends, re.compile(rx, re.M | re.I if "(?i)" in rx else re.M)) for kind, ends, rx in (
+FIND = [(kind, ends, re.compile(rx.replace(r"^\s*", r"^[ \t]*"), re.M | re.I if "(?i)" in rx else re.M)) for kind, ends, rx in (
     # ways in
     ("in", facts.JS, r"""^(?=.*?\b(?:app|router|server|route|api|fastify|hono|\w*[rR]outer)\.(VERB)\(\s*(['"`]))[^'"`\n]*\2(/[^'"`\n]*)\2""".replace("VERB", VERB)),
     ("in", (".py",), r"""^\s*@\w+(?:\.\w+)*\.(route|get|post|put|patch|delete|websocket)\(\s*(['"])([^'"\n]*)\2"""),
@@ -37,11 +37,11 @@ FIND = [(kind, ends, re.compile(rx, re.M | re.I if "(?i)" in rx else re.M)) for 
     ("in", (".go",), r"""\.(HandleFunc|Handle|GET|POST|PUT|PATCH|DELETE|Get|Post|Put|Patch|Delete)\(\s*(["`])([^"`\n]*/[^"`\n]*)\2"""),
     ("in", (".rs",), r"""\.(route)\(\s*(")([^"\n]*)"|^\s*#\[(?:get|post|put|patch|delete)\("([^"\n]*)"""),
     ("in", (".dart",), r"""\b(GoRoute|path)\(?\s*(?:path)?:\s*(['"])(/[^'"\n]*)\2"""),
-    ("in", facts.JS, r"""<(?:\w+\.)?(Screen|Route)\b[^>]*?\b(?:name|path)=\{?(['"])([^'"\n]+)\2"""),
+    ("in", facts.JS, r"""<(?:\w+\.)?(Screen|Route)\b[^>]{0,500}?\b(?:name|path)=\{?(['"])([^'"\n]+)\2"""),
     ("in", (".py",), r"""\.(add_parser)\(\s*(['"])([\w-]+)\2|^\s*@(?:\w+\.)*command\(\s*['"]?([\w-]*)"""),
     ("in", facts.JS, r"""\.(command)\(\s*(['"`])([^'"`\n]+)\2"""),
     # jobs
-    ("jobs", (".yml", ".yaml"), r"""^\s*-?\s*(cron)\s*:\s*(['"]?)([\d*/,\-? A-Za-z]+)"""),
+    ("jobs", (".yml", ".yaml"), r"""^\s*(?:-[ \t]*)?(cron)[ \t]*:\s*(['"]?)([\d*/,\-? A-Za-z]+)"""),
     ("jobs", (".json",), r""""(schedule|crons?)"\s*:\s*(")([^"\n]+)"""),
     ("jobs", facts.JS + (".py", ".php", ".rb", ".sql", ".toml"), r"""\b(cron\.schedule|schedule\.scheduleJob|setInterval|crontab|cron_expression|crons|wp_schedule_event)\b\s*[(=]\s*\[?\s*(['"]?)([^'"\n)]{0,60})"""),
     ("jobs", (".rb", ".rake"), r"""^\s*(every)\s+()([\w.:'" ,=>]+?)\s+do\b"""),

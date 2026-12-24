@@ -29,7 +29,17 @@ def pairs(base, new):
         if e["id"] not in taken and e["type"] == "text":
             now[e["text"], e["strokeColor"]].append(e["id"])
     now = words(now)
-    return found | {i: now[k] for k, i in words(was).items() if k in now}
+    found |= {i: now[k] for k, i in words(was).items() if k in now}
+    # the same shapes in the same order, only elsewhere: a newer kit puts a tag or an icon in another place
+    was, now, taken = collections.defaultdict(list), collections.defaultdict(list), set(found.values())
+    for i, v in base.items():
+        if i not in found and v[0] not in ("text", "arrow"):
+            was[repr([v[0], *v[4:9]])].append(i)
+    for e in new:
+        if e["id"] not in taken and e["type"] not in ("text", "arrow"):
+            v = seen(e)
+            now[repr([v[0], *v[4:9]])].append(e["id"])
+    return found | {i: n for k, ids in was.items() if len(ids) == len(now[k]) for i, n in zip(ids, now[k])}
 
 
 def carry(base, user, new):

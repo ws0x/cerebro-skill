@@ -56,3 +56,6 @@ Of the 40 requests, 10 were answered well, 20 weakly and 10 not at all. **A batc
 | A second line colour for yellow | Same reason. Dashed orange and dashed yellow look alike today |
 | Drawing whole pages from right to left | Text and icons are mirrored per card. Mirroring the flow also mirrors ticks and arrows in icons |
 | Bundling the table font | It needs a download and a licence check |
+| A code for each package of a monorepo | One project keeps one code. Name a folder to look at one part |
+| Naming Git submodules | Rare, and each one can have a code of its own |
+| Passwords without a digit | They can't be told from ordinary words |
