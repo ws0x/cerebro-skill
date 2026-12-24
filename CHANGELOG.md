@@ -1,18 +1,29 @@
 # Changelog
 
-## Not released yet
+## 1.1.0 (24 December 2026)
 
-- New mode `blueprint`: a project before it has code, as one checked plan shown from up to six sides, with a task list for whoever builds it
-- The plan and its pictures are compared both ways: old names, dropped features and pictures saved before the last change are named, and no task list is written until they match. Words from dropped or changed names are found on any card, in tables, in the decision and in the plan itself
-- Scope and Roadmap each have to show the whole first version
-- A plan is agreed only with the number of the answer that says yes
-- A solid card in a blueprint names the answer it comes from, and `proof.py` prints that answer beside it
-- The task list holds the people, screens, data, fixed facts and outside services, tests a risk after its step when the test needs that step, and has a task for deleting data that is kept for a limited time
-- The plan refuses checks that say nothing, steps that are layers, users called "everyone" and more than 8 features at first. It accepts work done by hand, trial steps and fixed facts
-- Fixed: a card with a long tag was taken for a solid one, and the proof of its arrows was not checked
-- `rename` says which pictures still show the old name
+Start from an idea, before there is any code.
+
+**New mode: `blueprint`**
+- At most 7 questions in one message, then one plan, shown from up to six sides: scope, journeys, screens, data, architecture and roadmap
+- After your yes, a numbered task list for whoever builds it. Every task has a check
+- Solid is what you said, dashed is a suggestion. A solid card names the answer it comes from, and `proof.py` prints that answer beside it
+
+**The plan is checked**
+- It refuses checks that say nothing, steps that are layers, users called "everyone", and more than 8 features at first. Work done by hand, trial steps and fixed facts are fine
+- It counts as agreed only with the number of the answer that says yes
+- When you change your mind, it names every place that still shows the old name or a dropped part: cards, tables, the decision and the plan itself. No task list is written until they match
+- Scope and roadmap must each show the whole first version
+- The task list holds the people, screens, data and outside services, tests each risk at the right moment, and has a task for deleting data that is kept for a limited time
+
+**Also better**
 - A plan drawn before there was code is marked for a second look once code is added
-- How to use it in Codex and Antigravity
+- `rename` says which pictures still show the old name
+- Arrows from and to planned parts can be dashed in lanes and rows
+- Fixed: a card with a long tag was taken for a solid one, and the proof of its arrows was not checked
+- A new README: a full example, a path from idea to a well-built project, and how to install, update and remove it in Claude Code, Codex and Antigravity
+
+`blueprint` has been tried with made-up owners, not yet with a real one. Tell us what goes wrong.
 
 ## 1.0.0 (24 December 2026)
 
