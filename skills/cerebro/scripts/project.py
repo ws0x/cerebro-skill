@@ -114,7 +114,8 @@ for n, d in sorted(note["diagrams"].items()):
     proof = s.NOTES / f"{code} proof" / f"{code}-{n}.md"
     if n in there and (was := proof.with_name(f"{code}-{n}.shape.json")).is_file() and (did := s.edits(s.json.loads(was.read_text(encoding="utf-8")), s.shape(s.DIAGRAMS / there[n]))):
         by_hand.append(f"By hand: the user changed {code}-{n}: {'; '.join(did[:4])}{' ...' if len(did) > 4 else ''}")
-    print(f"  {there.pop(n, d['name'] + '  (file is gone)')} | {d['mode']} | {d['date']} | commit {d['commit'][:7] or 'none'} | {s.outdated(root, d, proof.read_text(encoding="utf-8") if proof.is_file() else "")}")
+    known = proof.read_text(encoding="utf-8") if proof.is_file() else ""
+    print(f"  {there.pop(n, d['name'] + '  (file is gone)')} | {d['mode']} | {d['date']} | commit {d['commit'][:7] or 'none'} | {s.outdated(root, d, known)}")
 for line in by_hand:
     print(line)
 for name in there.values():

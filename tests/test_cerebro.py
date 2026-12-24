@@ -115,6 +115,18 @@ ok("text half over a card is seen","half over card" in (o:=layout("half",half(-1
 def steps(d):
     a,_,y=d.gates(0,"yellow","Checks",[k.K("blue","cart","One","a",k="1"),k.K("yellow","box","Two","b")],[None,k.K("red","cross","No","c")]);d.link(a[0],a[1],"blue","yes")
     b,low,y2=d.gates(y+56,"purple","Work",[k.K("purple","code","Three","c")],[None]);d.turn(a[1],b[0],"blue",y+28,"yes")
+import io,tokenize
+def newer(p):
+    """Lines with an f-string that only Python 3.12 can read: its own quote or a backslash inside the braces."""
+    if not hasattr(tokenize,"FSTRING_START"): compile(p.read_text("utf-8"),str(p),"exec");return []
+    out,st=[],[]
+    for x in tokenize.generate_tokens(io.StringIO(p.read_text("utf-8")).readline):
+        if x.type==tokenize.FSTRING_START:
+            q=x.string.lstrip("rRfFbB");out+=[x.start[0]]*any(q==o or(len(o)==1 and q[0]==o) for o in st);st.append(q)
+        elif x.type==tokenize.FSTRING_END: st.pop()
+        elif st and x.type==tokenize.STRING and any((o in x.string) or "\\" in x.string for o in st): out.append(x.start[0])
+    return out
+py=[*SK.parent.parent.rglob("*.py")];bad_={p.name:newer(p) for p in py if newer(p)};ok("every script reads on Python 3.11",len(py)>15 and not bad_,str(bad_))
 ok("wrong icon names the right ones","There are: firewall" in run("draw.py",script("ic",'d.head("refresh","blue","a","b")'))[1])
 ok("steps that can fail",("PROBLEMS: 0" in (o:=layout("gates",steps))),o)
 o=layout("slant",slant((300,320),(700,696)));ok("a slanted arrow may pass beside a card","PROBLEMS: 0" in o,o)
