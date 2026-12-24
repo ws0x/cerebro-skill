@@ -1,0 +1,160 @@
+# Cerebro
+
+**Understand, judge and design software projects as hand-drawn diagrams, with proof behind every box.**
+
+Cerebro is a skill for [Claude Code](https://claude.com/claude-code). Ask a question about your project in plain words. It reads the code, draws the answer as a real, editable [Excalidraw](https://excalidraw.com) file, and saves it with a number and a name you will recognise.
+
+![Map of Cerebro's modes: understand, judge, decide, check, refresh](docs/mode-map.png)
+
+*This map was drawn by Cerebro. [Open the editable file](docs/mode-map.excalidraw) at excalidraw.com.*
+
+## Start in 3 steps
+
+**1. Install it**
+
+```bash
+npx skills add ws0x/cerebro-skill -g
+```
+
+`-g` makes it work in all your projects. Leave it out to install it in the current project only.
+
+**2. Open Claude Code in any project and type**
+
+```
+/cerebro
+```
+
+**3. Answer one question**
+
+The first time, it asks where to save your diagrams. After that it looks at your project and suggests the 2 to 4 diagrams most worth having.
+
+The drawing engine is included. There are no packages to install and no accounts to connect.
+
+<details>
+<summary><b>What you need</b></summary>
+
+| | |
+|---|---|
+| Claude Code | Any recent version |
+| Python | 3.11 or newer |
+| Git | For "which diagrams are out of date?" |
+| Edge, Chrome or Chromium | For the preview Claude checks before saving. Without one, diagrams are still made |
+| Node.js | Only for the install command above |
+
+Tested on Windows. The scripts also pass their tests on Ubuntu, but the preview hasn't been tried there. macOS is untested.
+</details>
+
+<details>
+<summary><b>Install without Node.js</b></summary>
+
+```bash
+git clone https://github.com/ws0x/cerebro-skill
+```
+
+Then copy the folder `cerebro-skill/skills/cerebro` into `.claude/skills` in your home folder.
+</details>
+
+## Just ask
+
+| You type | You get |
+|---|---|
+| `/cerebro` | Suggestions for this project, then your pick |
+| `/cerebro architecture` | One diagram. Several work too: `/cerebro security performance` |
+| `/cerebro all` | Every "understand" mode with something real to show |
+| `/cerebro list` | Your diagrams, and which may be out of date |
+| `/cerebro refresh` | Only the diagrams your code has outgrown |
+| *How does login work here?* | Plain words are fine. This one becomes `lifecycle` |
+
+## The 11 modes
+
+### Understand
+
+| Mode | Question | What it looks at | What it draws |
+|---|---|---|---|
+| `architecture` | What are the parts and how do they talk? | Code, config, live addresses | Zones, cards and a table of the tools used |
+| `structure` | How is the code divided? | Which folders depend on which | Layers, shortcuts past the rules, big files that change often |
+| `lifecycle` | What happens from click to answer? | Route, checks, error codes | Numbered steps, and what a "no" looks like at each check. Also a project's hardest feature |
+| `data` | Where does data live, and for how long? | Tables, storage, cache rules | Records, how they connect, who can read them |
+| `operations` | How does it go live and recover? | Build, hosting, logs, backups | The release path and a map of failures |
+| `business` | How does work move between people? | Roles, statuses, approvals, then you | One lane per person. It asks you at most 5 questions |
+| `change` | What does this pull request touch? | The difference between two versions | One picture with new, changed and removed parts |
+
+### Judge
+
+| Mode | Question | What it looks at | What it draws |
+|---|---|---|---|
+| `audit` | Which design choices will hurt later? | Ownership, failures, coupling | Findings ranked: fix now, plan it, small, solid |
+| `security` | Who can get in, and what stops them? | Every way in, and its check | Each border with its guard. Attack details never go in the drawing |
+| `performance` | Where does the time go? | Real measurements only | A timeline with the waits that matter in red |
+
+### Decide
+
+| Mode | Question | What it looks at | What it draws |
+|---|---|---|---|
+| `design` | How should we build this, and why? | Rough numbers, promises, open findings | Options side by side, one suggestion, and what would change it |
+
+A small question gets a short answer, not a diagram.
+
+## How the modes work together
+
+Each step reuses what the one before it found:
+
+1. **Understand** the project. Every box gets a line of proof.
+2. **Judge** it. The findings are kept, so a weak point you accepted isn't raised again as new.
+3. **Decide** with `design`. It must deal with the open findings it touches.
+4. **Build it.** That is a separate request.
+5. **Check** with `change`: does the pull request do what the design said?
+6. **Refresh** the diagrams that are now out of date.
+
+You can start anywhere. Nothing is required first.
+
+## Names you can find again
+
+```
+ABC-05 - Corner Shop Website - Login Journey.excalidraw
+```
+
+The code and number are the label. The project name and purpose say what it is. Each project keeps its own code and count.
+
+## Why you can trust a box
+
+- **Proof for every card.** A small file beside your diagrams says which file or check each card came from. Without it, the diagram isn't saved.
+- **Dashed means not certain.** Missing, planned or unconfirmed parts are never drawn as solid.
+- **Checked twice.** A script looks for crossing arrows and text that doesn't fit. Then Claude looks at the picture.
+- **Your edits are safe.** If you changed a diagram by hand, Cerebro asks before replacing it. Old versions go to `_Archive`.
+
+It can still be wrong. For a decision that matters, open the proof and check it.
+
+## What it never does
+
+- Change your project, its hosting or its accounts
+- Open files that hold passwords or keys
+- Attack or load-test a live system
+- Save a diagram that contains an email address or a key it recognises
+
+## If something goes wrong
+
+| You see | Do this |
+|---|---|
+| "First run" or "NOT READY" | Tell Claude which folder to use, or ask it to run Cerebro's setup |
+| "NO PREVIEW" | Install Edge, Chrome or Chromium. Diagrams still work without it |
+| Wrong project name | Ask: "rename this project in Cerebro to ..." |
+| Diagrams saved in the wrong place | Ask: "change the Cerebro folder to ..." |
+
+To update Cerebro, run the install command again.
+
+## Credits
+
+Cerebro combines ideas from three projects. No files were copied from them. [Details](skills/cerebro/CREDITS.md).
+
+| Project | What Cerebro learned |
+|---|---|
+| [pinchen147/system-design-skill](https://github.com/pinchen147/system-design-skill) | Sizing a question first, reasons that are numbers, findings that keep their identity |
+| [tt-a1i/archify](https://github.com/tt-a1i/archify) | Facts read from code, before and after in one picture, timelines |
+| [wshobson/agents](https://github.com/wshobson/agents) `architecture-patterns` | Which way code should depend, and how to divide it |
+
+The preview uses [Excalidraw](https://github.com/excalidraw/excalidraw) and its Excalifont.
+
+## Licence
+
+[MIT](LICENSE). Parts by others are listed in [THIRD-PARTY-NOTICES.md](THIRD-PARTY-NOTICES.md).
