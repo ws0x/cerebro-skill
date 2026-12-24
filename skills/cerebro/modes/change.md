@@ -6,6 +6,8 @@
 
 A small change with no effect on structure, data or a journey needs a sentence, not a diagram.
 
+**Was it designed?** Run `decisions.py`. If this change carries out a decision, open the code for each of its checks and save the answers: `decisions.py check NN result.json`. `done` needs the line that does it. Then draw a small table: decided, in the code, proof. Something `different` can be a better idea: say it, don't judge it.
+
 **Pick the view by what changed:** tables → `data`, parts or services → `architecture`, order of steps or errors → `lifecycle`, folders → `structure`. Two kinds at most, in one drawing.
 
 **Draw one picture that holds before and after**
@@ -18,3 +20,5 @@ A small change with no effect on structure, data or a journey needs a sentence, 
 It explains, it doesn't approve. Bugs are for a code review.
 
 **Name** it after the change: `Change Guest Checkout`. It is a snapshot, so never refresh it. When the change is merged, offer to update the diagrams it made old.
+
+**On the pull request itself:** only when the user asks. `python -I "SKILL/scripts/pr.py" 123 NN` shows the comment and who can see it. Show them that, and add `--post` after their yes. For a `security` drawing, advise against it.

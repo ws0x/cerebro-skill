@@ -2,6 +2,7 @@
 from common import *
 git("init","-q");w("src/a/one.ts","x\n");w("src/a/three.ts","x\n");w("srv/main.go","package main\n");git("add","-A");git("commit","-qm","1")
 c,o=run("setup.py","folder",D);READY="NOT READY" not in o
+env["CEREBRO_BROWSER"]="none"  # no picture at each save, which would take a second or two every time
 c,o=run("project.py","new","TST","Big Shop");nf=D/"_Cerebro"/"TST.json"
 for n_ in ("01","02"):
     p=script(f"TST-{n_}",f'd.head("lock","blue","TST-{n_}: Big Shop, login","Sub");d.zrow(0,"blue","Z",[K("blue","code","One","x")])')

@@ -44,6 +44,7 @@ for f in sys.argv[1:]:
         for c in cards:
             if c["x"]<=t["x"]+t["width"]/2<=c["x"]+c["width"] and c["y"]<=t["y"]+t["height"]/2<=c["y"]+c["height"]:
                 if t["x"]<c["x"] or t["x"]+t["width"]>c["x"]+c["width"]-4 or t["y"]+t["height"]>c["y"]+c["height"]: p("text leaves card",t["text"][:40])
+            elif not set(t["groupIds"])&set(c["groupIds"]) and t.get("containerId")!=c["id"] and c["roughness"] and min(t["x"]+t["width"],c["x"]+c["width"])-max(t["x"],c["x"])>1 and min(t["y"]+t["height"],c["y"]+c["height"])-max(t["y"],c["y"])>4: p("text lies half over card",name(c),"|",t["text"][:40])
         for u in T[i+1:]:
             if t["x"]<u["x"]+u["width"] and u["x"]<t["x"]+t["width"] and t["y"]+2<u["y"]+u["height"] and u["y"]+2<t["y"]+t["height"]: p("texts overlap",t["text"][:30],"|",u["text"][:30])
     A=[[(a["x"]+x,a["y"]+y) for x,y in a["points"]] for a in E if a["type"]=="arrow"]

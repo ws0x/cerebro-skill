@@ -16,10 +16,12 @@ import threading
 HERE = pathlib.Path(__file__).resolve().parent / "renderer"
 PAGE = b"""<!doctype html><meta charset=utf8><script>window.EXCALIDRAW_ASSET_PATH='/'</script><script src=b.js></script><script>
 const send = (path, body) => fetch(path, {method: 'POST', body});
+const small = async png => { const i = new Image(); i.src = png; await i.decode(); const c = document.createElement('canvas');
+  c.width = i.width; c.height = i.height; c.getContext('2d').drawImage(i, 0, 0); return c.toDataURL('image/webp', 0.85); };
 (async () => {
   while (!window.ready) await new Promise(r => setTimeout(r, 50));
   for (let i = 0; i < %d; i++) {
-    try { await send('/done/' + i, await render(await (await fetch('/drawing/' + i)).json(), 1)); }
+    try { const png = await render(await (await fetch('/drawing/' + i)).json(), %s); if (%s) await send('/small/' + i, await small(png)); await send('/done/' + i, png); }
     catch (e) { await send('/failed/' + i, String(e)); }
   }
 })();
@@ -41,8 +43,8 @@ def browser():
     return next(filter(None, map(shutil.which, names)), None)
 
 
-def render(out, files, seconds=60):
-    """Writes one PNG per drawing. Returns what went wrong."""
+def render(out, files, seconds=60, scale=1, share=False):
+    """Writes one PNG per drawing, and to share also a WebP, which is far smaller. Returns what went wrong."""
     program = browser()
     if not program:
         return ["no Edge, Chrome or Chromium found. Install one, or set CEREBRO_BROWSER to its path"]
@@ -65,7 +67,7 @@ def render(out, files, seconds=60):
 
         def do_GET(self):
             if self.path == "/run":
-                self.reply(PAGE % len(files), "text/html; charset=utf-8")
+                self.reply(PAGE % (len(files), str(scale).encode(), str(int(share)).encode()), "text/html; charset=utf-8")
             elif self.path.startswith("/drawing/"):
                 self.reply(drawings[int(self.path.rsplit("/", 1)[1])], "application/json")
             else:
@@ -74,10 +76,14 @@ def render(out, files, seconds=60):
         def do_POST(self):
             body = self.rfile.read(int(self.headers["Content-Length"]))
             _, what, i = self.path.split("/")
+            if what == "small":
+                (pathlib.Path(out) / (pathlib.Path(files[int(i)]).stem + ".webp")).write_bytes(base64.b64decode(body.split(b",", 1)[1]))
+                return self.reply(b"", "text/plain")
             if what == "done":
                 png = pathlib.Path(out) / (pathlib.Path(files[int(i)]).stem + ".png")
                 png.write_bytes(base64.b64decode(body.split(b",", 1)[1]))
-                print(png)
+                if not share:
+                    print(png)
             else:
                 wrong.append(f"{files[int(i)]}: {body.decode('utf-8', 'replace')}")
             self.reply(b"", "text/plain")

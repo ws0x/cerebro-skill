@@ -20,6 +20,7 @@ d.save("ABC-05.excalidraw")
 ```
 
 - The page is 1560 wide. `zrow` is a titled zone with a row of equal cards. Its arrow colour is `None` when the cards aren't steps.
+- Steps that can fail: `d.gates` puts a red card under each step, as in the kit's README.
 - For a free layout place cards with `d.card(x, y, w, K(...), h)`, then draw the zone behind them: `at = len(d.e)` before the cards, `d.zone(x, y, w, h, colour, title, at, icon)` after.
 - `d.link(a, b, colour, "label", at)` joins two cards with a straight arrow. `at` is its x, or its y when they are side by side. For bends use `d.arrow([(x, y), ...], colour, a["id"], b["id"])` and stop 4 px before a card.
 - `d.link(..., dash=True)` and `d.arrow(..., dash=True)` draw a connection that is planned or not confirmed. Give every `d.arrow` between cards both ids, or its proof can't be checked.
@@ -28,7 +29,7 @@ d.save("ABC-05.excalidraw")
 
 ## Colours, the same in every diagram
 
-blue = people and clients, purple = logic, green = data and files, orange = outside services, yellow = decisions and deployment, red = errors and risks, grey = notes.
+blue = people and clients, purple = logic, green = data and files, orange = outside services, yellow = decisions and deployment, red = errors and risks, grey = notes. In a journey, green may also mean "it is good again".
 
 `audit` and `security` judge, so their colours do too: red = fix now, orange = plan it, grey = small or a neutral part, green = solid. End those with this key instead of `d.key`:
 
@@ -46,7 +47,7 @@ for x, c, t in [(0, "red", "Fix now"), (150, "orange", "Plan it"), (300, "grey",
 ## Layout
 
 - Read from top to bottom and left to right. Number the steps of a journey.
-- Label an arrow only when its meaning isn't obvious. Arrows never cross a card, a text or each other.
+- Label an arrow only when its meaning isn't obvious. Between two cards in a row there is room for one short word. Arrows never cross a card, a text or each other.
 - Keep at least 28 px between zones. When it gets crowded, cut content before shrinking space.
 - An arrow entering a zone from above can hit its title. Move the title with `d.zone(..., off=300)`.
 - Tables are straight and plain, never hand-drawn.

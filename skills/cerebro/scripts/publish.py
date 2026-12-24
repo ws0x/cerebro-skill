@@ -4,8 +4,8 @@ python -I publish.py ABC 05 "Login Journey" lifecycle ABC-05.py ABC-05.md
 
 It runs the drawing script itself, so the script kept for the next update always makes the saved picture.
 A new number makes a new diagram. A used number updates that diagram and keeps the old one in _Archive.
-Refuses when the layout check fails, a card or arrow has no real proof, something private shows, or the saved
-diagram was edited by hand since. Only after the user agreed: --over-my-edits to lose their edits,
+Edits the user made by hand are carried into the new version. Refuses when the layout check fails, a card or arrow
+has no real proof, something private shows, or a hand edit no longer fits. Only after the user agreed: --over-my-edits to lose their edits,
 --allow "exact text" to show one phone number, address or name.
 """
 import argparse
@@ -17,10 +17,13 @@ import re
 import shutil
 import sys
 import tempfile
+import urllib.parse
 
 sys.dont_write_bytecode = True
 sys.path.insert(0, str(pathlib.Path(__file__).resolve().parent))
+import carry  # noqa: E402
 import draw  # noqa: E402
+import share  # noqa: E402
 import shared as s  # noqa: E402
 
 flat = s.flat
@@ -48,6 +51,30 @@ def parts(elements, mode=""):
         loose += not (a and b)
         arrows += [(a, b, e["strokeStyle"] == "dashed")] if a and b else []
     return cards, arrows, twice, loose
+
+
+def links(elements, proof, root):
+    """Make each card open the exact lines on GitHub. Only for files that are there in just this form."""
+    m = re.search(r"github\.com[:/]([\w.-]+/[\w.-]+?)(?:\.git)?/?$", s.git("remote", "get-url", "origin", cwd=root))
+    if not m:
+        return None
+    commit = s.git("rev-parse", "HEAD", cwd=root)
+    if not s.git("branch", "-r", "--contains", commit, cwd=root):
+        commit = next(filter(None, (s.git("merge-base", "HEAD", f"refs/remotes/origin/{b}", cwd=root) for b in ("HEAD", "main", "master"))), "")
+    moved = set(s.git("-c", "core.quotepath=false", "diff", "--name-only", "--relative", commit, cwd=root).splitlines()) if commit else set()
+    there = set(s.git("-c", "core.quotepath=false", "ls-tree", "-r", "--name-only", commit, cwd=root).splitlines()) if commit else set()
+    boxes = {g: e for e in elements if e["type"] == "rectangle" for g in e["groupIds"] if e["width"] > 60}
+    made = 0
+    for e in elements:
+        box = next((boxes[g] for g in e["groupIds"] if g in boxes), None) if e["type"] == "text" and e["fontSize"] == 18 else None
+        if not box or s.OPEN.match(line := proof.get(flat(e["text"]), "")):
+            continue
+        if files := [f for f in s.cited(line, root)[0] if f in there and f not in moved]:
+            at = re.search(re.escape(files[0]) + r"`?(?::(\d+)(?:-(\d+))?|\s+lines?\s+(\d+)(?:\s*(?:-|to)\s*(\d+))?)", line)
+            a, b = (at.group(1) or at.group(3), at.group(2) or at.group(4)) if at else (None, None)
+            box["link"] = f"https://github.com/{m.group(1)}/blob/{commit}/{urllib.parse.quote(files[0])}" + (f"#L{a}" if a else "") + (f"-L{b}" if b else "")
+            made += 1
+    return made
 
 
 def unproved(elements, proof, root, mode):
@@ -132,15 +159,31 @@ def main():
     if wrong:
         sys.exit("NOT SAVED:\n" + "\n".join(f"- {w}" for w in wrong[:30]) + (f"\n- and {len(wrong) - 30} more" if len(wrong) > 30 else ""))
 
-    baseline = s.NOTES / f"{a.code} proof" / f"{label}.shape.json"
+    linked = links(elements, proof, root)
+    baseline, plain, kept_edits = s.NOTES / f"{a.code} proof" / f"{label}.shape.json", {e["id"]: carry.seen(e) for e in elements}, []
+    extra_files = {}
     for f in old_files:
         if a.over_my_edits:
             break
         if not baseline.is_file():
             sys.exit(f"NOT SAVED: {f.name} was not made by Cerebro, or its record is gone. Ask the user before replacing it.")
-        changed = s.edits(json.loads(baseline.read_text(encoding="utf-8")), s.shape(f))
-        if changed:
-            sys.exit(f"NOT SAVED: the user edited {f.name}. Bring these edits into the new drawing or ask:\n" + "\n".join(f"- {c}" for c in changed[:15]) + (f"\n- and {len(changed) - 15} more" if len(changed) > 15 else ""))
+        base, theirs = json.loads(baseline.read_text(encoding="utf-8")), json.loads(f.read_text(encoding="utf-8"))
+        if not s.edits(base, s.shape(f)):
+            continue
+        elements, n, stuck = carry.carry(base, theirs["elements"], elements)
+        if stuck:
+            sys.exit(f"NOT SAVED: the user edited {f.name}, and these edits touch what your new version changes too. Put them into the drawing script, or ask:\n" + "\n".join(f"- {c}" for c in stuck[:15]) + (f"\n- and {len(stuck) - 15} more" if len(stuck) > 15 else ""))
+        kept_edits += n
+        extra_files |= theirs.get("files") or {}
+    whole = json.loads(drawing.read_text(encoding="utf-8")) | {"elements": elements}
+    whole["files"] = {e["fileId"]: extra_files[e["fileId"]] for e in elements if e.get("fileId") in extra_files}
+    drawing.write_text(json.dumps(whole, ensure_ascii=False, indent=1), encoding="utf-8")
+    if kept_edits:
+        if shown := s.private("\n".join(e["text"] for e in elements if e["type"] == "text"), names, a.allow):
+            sys.exit("NOT SAVED: what the user wrote by hand shows something private. Ask them:\n" + "\n".join(f"- {x}" for x in shown))
+        fine, said = draw.check(drawing)
+        if not fine:
+            print("LOOK: with the user's edits the layout check finds the points below. Their edits stay. Tell them.\n" + said[-800:])
 
     now = datetime.datetime.now()
     target = s.DIAGRAMS / s.file_name(a.code, a.number, note["name"], a.purpose)
@@ -157,7 +200,7 @@ def main():
         print("Old version kept:", kept)
     os.replace(tmp, target)
     baseline.parent.mkdir(parents=True, exist_ok=True)
-    s.write(baseline, json.dumps(s.shape(target), ensure_ascii=False))
+    s.write(baseline, json.dumps(plain, ensure_ascii=False))  # without their edits, so the next update finds them again
     s.write(baseline.with_name(f"{label}.md"), proof_text)
     s.write(baseline.with_name(f"{label}.py"), script_text)
     commit = s.git("rev-parse", "HEAD", cwd=root)
@@ -168,7 +211,15 @@ def main():
         print(f"LOOK: {loose} arrows don't join two cards, so nobody checked their proof. Join them with d.link, or give d.arrow both ids.")
     if spare:
         print("LOOK: these proof lines match nothing in the drawing: " + ", ".join(spare[:8]))
-    print(f"Saved: {target}\nProof: {len(cards)} cards, {len(arrows)} arrows, {len(rests['sources'])} project files\nScript for the next update: {baseline.with_name(label + '.py')}")
+    if a.mode == "design" and a.number not in s.decisions(a.code):
+        print("LOOK: the decision is not saved yet, so nobody can resume it or check the build against it. See decisions.py.")
+    if kept_edits:
+        print(f"Kept: what the user did by hand ({len(kept_edits)}): " + "; ".join(kept_edits[:12]) + (" ..." if len(kept_edits) > 12 else "") + ". Look at the picture in _Share once more.")
+    print(f"Saved: {target}\nProof: {len(cards)} cards, {len(arrows)} arrows, {len(rests['sources'])} project files")
+    print("Links: " + (f"{linked} cards open their code on GitHub" if linked else "none, " + ("the project is not on GitHub" if linked is None else "the files are not on GitHub in this form")))
+    page, no = share.update(a.code, note, [target])
+    print(f"To share: {page}" if page and not no else "To share: no picture. " + "; ".join(no))
+    print(f"Script for the next update: {baseline.with_name(label + '.py')}")
 
 
 main()

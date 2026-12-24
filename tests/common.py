@@ -2,7 +2,7 @@
 import json,os,pathlib,subprocess,sys,tempfile,re
 SK=pathlib.Path(__file__).resolve().parent.parent/"skills"/"cerebro";KIT=str(SK/"kit")
 sys.dont_write_bytecode=True;hold=tempfile.TemporaryDirectory(ignore_cleanup_errors=True);T=pathlib.Path(hold.name).resolve();P=T/"proj";D=T/"dia";P.mkdir();D.mkdir()
-env={k:v for k,v in os.environ.items() if not k.startswith("CEREBRO_") or k=="CEREBRO_BROWSER"}|{"CEREBRO_HOME":str(T/"home")};bad=0;n=0
+env={k:v for k,v in os.environ.items() if not k.startswith("CEREBRO_") or k=="CEREBRO_BROWSER"}|{"CEREBRO_HOME":str(T/"home")};bad=0;n=0;BROWSER=os.environ.get("CEREBRO_BROWSER")
 def run(s,*a,cwd=P):
     r=subprocess.run([sys.executable,"-I",str(SK/"scripts"/s),*map(str,a)],cwd=cwd,env=env,capture_output=True,text=True,encoding="utf-8");return r.returncode,r.stdout+r.stderr
 def git(*a): subprocess.run(["git","-c","user.name=t","-c","user.email=t@t.t",*a],cwd=P,check=True,capture_output=True)

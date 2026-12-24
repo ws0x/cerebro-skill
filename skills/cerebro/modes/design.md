@@ -10,8 +10,9 @@ Do the rough numbers from [numbers.md](../reference/numbers.md) first. If a numb
 
 ## Otherwise
 
+0. **Resume.** Run `python -I "SKILL/scripts/decisions.py"`. A saved decision on this question is where you start: don't ask again what was answered. Working on [a common system](../reference/systems.md)? Read its part.
 1. **Today.** Existing project: read the proof of its `architecture` diagram, or map the parts involved. Run `findings.py`: a design that touches an open finding fixes it or says why not. Read the decision records. They bind you unless their reason is gone.
-2. **What it must do.** Take everything you can from the code. Then ask at most 5 numbered questions in one go, only those that change the design, each with your suggested answer, so "yes to all" works. Nobody there to answer? Use your suggestions and mark them assumed. You need:
+2. **What it must do.** Take everything you can from the code. Then ask at most 5 numbered questions in one go, only those that change the design, each with your suggested answer, so "yes to all" works. Nobody there to answer? Use your suggestions and mark them assumed. Waiting for answers? Save what you have with status `open`. You need:
    - the 2 or 3 main actions, and what is out of scope
    - the promises that must never break
    - users, peak, growth, data size
@@ -31,4 +32,6 @@ Do the rough numbers from [numbers.md](../reference/numbers.md) first. If a numb
 
 **Proof** for a planned card says why it is there: `- Outbox table => planned: a failed email must not lose a quote`. An assumed number starts with `assumed:`. A weakness in red may stay solid: it is an argument, not a part. Two options with the same part need two titles, such as "Request waits (B)". Below the cards add `## Decision` with the choice, the options you closed, and the open assumptions.
 
-**After they choose,** update the same diagram: the choice in the subtitle, the others as one line each. Offer a decision record in the project's own format, or `docs/adr/NNNN-title.md` with context, decision, consequences and rejected options. Write it only on a yes. Building is a separate request.
+**Save it** with `decisions.py save NN decision.json`, `open` until the user chooses. The checks matter most: 3 to 7 things a reader can see in the code later, such as "the status changes only if it is still waiting".
+
+**After they choose,** set it to `chosen` and update the same diagram: the choice in the subtitle, the others as one line each. Offer a decision record in the project's own format, or `docs/adr/NNNN-title.md` with context, decision, consequences and rejected options. Write it only on a yes. Building is a separate request.

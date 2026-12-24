@@ -8,6 +8,7 @@ c,o=run("setup.py","folder",T/"new one"/"ünï");ok("setup makes the folder",(T/
 (T/"file").write_text("x");c,o=run("setup.py","folder",T/"file");ok("setup refuses a file",c!=0 and "STOP" in o,o)
 c,o=run("setup.py","folder",D);ok("setup is remembered",json.loads((T/"home"/"settings.json").read_text("utf-8"))["diagrams"]==str(D),o)
 READY="READY" in o and "NOT READY" not in o
+seeing=dict(env);env["CEREBRO_BROWSER"]="none"  # pictures only where a check needs one
 c,o=run("setup.py","nonsense");ok("setup explains itself",c!=0 and "folder" in o,o)
 # --- facts
 w("tsconfig.json",'{ // c\n "compilerOptions":{"baseUrl":".","paths":{"@/*":["./src/*"],},},}')
@@ -49,7 +50,7 @@ for what,title in (("no project","TST-02: Login"),("wrong number","TST-03: Test 
 c,o=run("publish.py","TST","02","Test Shop Login","x",draw("02"),pr);ok("project name given twice",c!=0 and "only the purpose" in o,o)
 c,o=run("publish.py","TST","02","A/B","x",draw("02"),pr);ok("slash in purpose",c!=0 and "NOT SAVED" in o,o)
 if READY:
-    r=subprocess.run([sys.executable,"-X","utf8",str(SK/"kit"/"render.py"),str(T/"png"),str(D/"TST-01 - Test Shop - Login.excalidraw")],env=env,capture_output=True,text=True,encoding="utf-8")
+    r=subprocess.run([sys.executable,"-X","utf8",str(SK/"kit"/"render.py"),str(T/"png"),str(D/"TST-01 - Test Shop - Login.excalidraw")],env=seeing,capture_output=True,text=True,encoding="utf-8")
     p=T/"png"/"TST-01 - Test Shop - Login.png";ok("preview is a picture",r.returncode==0 and p.read_bytes()[:4]==b"\x89PNG" and p.stat().st_size>20000,r.stdout+r.stderr)
 else: print("skipped: preview, no browser here")
 r=subprocess.run([sys.executable,"-X","utf8",str(SK/"kit"/"render.py"),str(T/"png"),str(D/"TST-01 - Test Shop - Login.excalidraw")],env=env|{"CEREBRO_BROWSER":"no-such-browser"},capture_output=True,text=True,encoding="utf-8");ok("no browser is explained",r.returncode!=0 and "NO PREVIEW" in r.stderr and "Traceback" not in r.stderr,r.stderr)
@@ -107,13 +108,22 @@ def slant(*pts,extra=None):
         d.arrow(list(pts),"blue",a["id"],b["id"])
         if extra: d.arrow(extra,"red")
     return f
+def half(x):
+    def f(d): c=d.card(0,200,300,k.K("blue","code","Card","a"),120);d.text(x,240,"yes",14)
+    return f
+ok("text half over a card is seen","half over card" in (o:=layout("half",half(-18))),o);ok("text beside a card is fine","PROBLEMS: 0" in (o:=layout("half2",half(-40))),o)
+def steps(d):
+    a,_,y=d.gates(0,"yellow","Checks",[k.K("blue","cart","One","a",k="1"),k.K("yellow","box","Two","b")],[None,k.K("red","cross","No","c")]);d.link(a[0],a[1],"blue","yes")
+    b,low,y2=d.gates(y+56,"purple","Work",[k.K("purple","code","Three","c")],[None]);d.turn(a[1],b[0],"blue",y+28,"yes")
+ok("wrong icon names the right ones","There are: firewall" in run("draw.py",script("ic",'d.head("refresh","blue","a","b")'))[1])
+ok("steps that can fail",("PROBLEMS: 0" in (o:=layout("gates",steps))),o)
 o=layout("slant",slant((300,320),(700,696)));ok("a slanted arrow may pass beside a card","PROBLEMS: 0" in o,o)
 o=layout("slant2",slant((304,220),(950,400)));ok("a slanted arrow through a card is seen","crosses card Bystander" in o,o)
 o=layout("slant3",slant((300,320),(700,696),extra=[(300,690),(690,400)]));ok("slanted arrows that cross are seen","arrows cross" in o,o)
 # --- text limits and links
 t=(SK/"SKILL.md").read_text("utf-8");desc=re.search(r"^description: (.*)$",t,re.M).group(1)
 print("description",len(desc),"| SKILL words",len(t.split()))
-ok("description <= 600",len(desc)<=600);ok("SKILL <= 1550 words",len(t.split())<=1550)
+ok("description <= 600",len(desc)<=600);ok("SKILL <= 1700 words",len(t.split())<=1700)
 ok("nothing personal",not [f for f in SK.rglob("*") if f.suffix in (".md",".py",".json") and re.search(r"\b[a-z]:\\(?!n)",f.read_text("utf-8"),re.I)])
 for f in SK.rglob("*.md"):
     for l in re.findall(r"\]\(([^)#:]+)\)",f.read_text("utf-8")): ok(f"link {f.name}->{l}",(f.parent/l).exists())

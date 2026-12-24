@@ -19,9 +19,14 @@ for name,seen in [("version and date","v1.12.3 on 2026-12-24, 20261224143059_ini
     c,o=pub("03",A,"- Aa => src/b/x.ts",seen=seen);ok("not private: "+name,c==0,o)
 c,o=pub("03",A,"- Aa => src/b/x.ts","lifecycle","--allow","+20 100 555 1234",seen="Call +20 100 555 1234");ok("a phone number the user agreed to",c==0,o)
 c,o=pub("03",A,"- Aa => src/b/x.ts","lifecycle","--allow",KEY,seen=KEY);ok("a key is never agreed to",c!=0,o)
+# --- cited lines beside their card
+w("src/c/y.ts","one()\n  two()\nthree()\n");w(".env.local","K=canary\n");m=T/"c.md"
+m.write_text("- Aa => src/c/y.ts:2\n- Bb => src/c/y.ts lines 1 to 3\n- Cc => .env.local:1\n- Dd => src/c/y.ts\n","utf-8");c,o=run("proof.py",m)
+ok("cited lines are shown",c==0 and "aa\n  src/c/y.ts:2  two()" in o and "src/c/y.ts:3  three()" in o and "(no line given)" in o,o);ok("key files are not opened","canary" not in o and "(not opened)" in o,o)
+m.write_text("- Aa => trust me","utf-8");c,o=run("proof.py",m);ok("weak proof is named early",c!=0 and "WEAK" in o,o);c,o=run("proof.py",T/"nope.md");ok("no such proof file",c!=0 and "Traceback" not in o,o)
 # --- the drawing script is kept, repeats, and can only draw
 kept=D/"_Cerebro"/"TST proof"/"TST-03.py";ok("script is kept",kept.is_file() and "from kit" in kept.read_text("utf-8"))
-again=T/"again";again.mkdir();(again/"TST-03.py").write_bytes(kept.read_bytes());c,o=run("draw.py",again/"TST-03.py")
+again=T/"again";again.mkdir();(again/"TST-03.py").write_bytes(kept.read_bytes());env.pop("CEREBRO_BROWSER") if not BROWSER else env.update(CEREBRO_BROWSER=BROWSER);c,o=run("draw.py",again/"TST-03.py");env["CEREBRO_BROWSER"]="none"
 ok("kept script makes the same drawing",json.loads((again/"TST-03.excalidraw").read_text("utf-8"))==json.loads(next(D.glob("TST-03*")).read_text("utf-8")),o)
 if READY: ok("draw.py checks and previews",c==0 and "PROBLEMS: 0" in o and (again/"TST-03.png").is_file(),o)
 for name,code in [("import",'import os'),("open",'open("x","w")'),("exec",'exec("1")'),("inner names",'D.save.__globals__'),("frames",'(i for i in [1]).gi_frame'),("module",'json'),("path",'d.save("../out.excalidraw")'),("two drawings",'d.save("b.excalidraw")')]:

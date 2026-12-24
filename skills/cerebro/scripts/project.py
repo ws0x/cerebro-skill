@@ -13,8 +13,8 @@ import time
 
 sys.dont_write_bytecode = True
 sys.path.insert(0, str(pathlib.Path(__file__).resolve().parent))
+import share  # noqa: E402
 import shared as s  # noqa: E402
-
 
 
 def freshness(root):
@@ -93,6 +93,8 @@ elif sys.argv[1:2] == ["rename"]:
         print(f"Renamed: {f.name}  ->  {to.name}")
     note["name"] = sys.argv[2]
     s.save_note(code, note)
+    if any((s.DIAGRAMS / "_Share").glob(f"{code}*")):
+        share.update(code, note)
 elif len(sys.argv) > 1:
     sys.exit(__doc__)
 
@@ -107,12 +109,19 @@ note = known[code]
 print(f"Code:     {code} ({note['name']})")
 print(f"Next:     {code}-{s.next_number(code, note):02d}")
 there = {s.FILE.match(f.name).group(2): f.name for f in s.files(code)}
+by_hand = []
 for n, d in sorted(note["diagrams"].items()):
     proof = s.NOTES / f"{code} proof" / f"{code}-{n}.md"
+    if n in there and (was := proof.with_name(f"{code}-{n}.shape.json")).is_file() and (did := s.edits(s.json.loads(was.read_text(encoding="utf-8")), s.shape(s.DIAGRAMS / there[n]))):
+        by_hand.append(f"By hand: the user changed {code}-{n}: {'; '.join(did[:4])}{' ...' if len(did) > 4 else ''}")
     print(f"  {there.pop(n, d['name'] + '  (file is gone)')} | {d['mode']} | {d['date']} | commit {d['commit'][:7] or 'none'} | {s.outdated(root, d, proof.read_text(encoding="utf-8") if proof.is_file() else "")}")
+for line in by_hand:
+    print(line)
 for name in there.values():
     print(f"  {name} | not recorded in the notes")
 if note["diagrams"]:
     print("Proof and drawing scripts:", s.NOTES / f"{code} proof")
+for n, d in sorted(s.decisions(code).items()):
+    print(f"Decision: {code}-{n}, {d['status']}: {d['question']} (decisions.py {n} shows it)")
 if (s.NOTES / f"{code} findings.json").is_file():
     print("Findings: run findings.py to see them")

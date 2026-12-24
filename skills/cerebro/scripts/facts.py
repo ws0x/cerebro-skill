@@ -1,9 +1,10 @@
 """Facts about a project's code, for the structure and audit modes. Reads only, runs none of the project's code.
 
-python -I facts.py [folder inside the project] [--depth 2]
+python -I facts.py [folder inside the project] [--depth 2] [--never "src/core -> src/db"]
 
 Prints the parts (folders), who imports whom, circles, the most used files, what changes most and what changes
-together. Covers JavaScript, TypeScript and Python. These are leads: open the file before you draw or claim anything.
+together. --never lists every file that breaks a rule about who may use whom. Covers JavaScript, TypeScript, Python,
+PHP, Kotlin and Java. These are leads: open the file before you draw or claim anything.
 """
 import argparse
 import ast
@@ -19,9 +20,10 @@ sys.path.insert(0, str(pathlib.Path(__file__).resolve().parent))
 import shared as s  # noqa: E402
 
 JS = (".ts", ".tsx", ".js", ".jsx", ".mjs", ".cjs", ".mts", ".cts", ".vue", ".svelte", ".astro")
-OTHER = {".go", ".rs", ".java", ".kt", ".cs", ".php", ".rb", ".swift", ".dart", ".c", ".cpp"}
+NAMED = (".php", ".kt", ".java")
+OTHER = {".go", ".rs", ".cs", ".rb", ".swift", ".dart", ".c", ".cpp"}
 SKIP = re.compile(r"(^|/)(node_modules|vendor|dist|build|out|coverage|\.next|\.venv|venv|__pycache__|generated|__generated__)/|\.min\.js$|\.d\.ts$|\.gen\.")
-TEST = re.compile(r"(^|/)(tests?|__tests__|e2e|specs?|__mocks__|fixtures)/|[._-](test|spec|stories)\.\w+$|(^|/)(test_[^/]*|conftest)\.py$")
+TEST = re.compile(r"(^|/)(tests?|androidTest|__tests__|e2e|specs?|__mocks__|fixtures)/|[._-](test|spec|stories)\.\w+$|(^|/)(test_[^/]*|conftest)\.py$|Tests?\.(kt|java|php)$")
 # text between "import" and "from" has no quote or semicolon, so one statement can't swallow the next
 FROM = re.compile(r"""^[ \t]*(import|export)\b([^'"`;]*?)\bfrom\s*['"]([^'"\n]+)['"]""", re.M)
 BARE = re.compile(r"""^[ \t]*import\s*['"]([^'"\n]+)['"]""", re.M)
@@ -135,6 +137,109 @@ class Py:
         return out
 
 
+PHP_USE = re.compile(r"^\s*use\s+(?:function\s+|const\s+)?([^;()]+);", re.M)
+PHP_NEED = re.compile(r"\b(?:require|include)(?:_once)?\b([^;]*);|\bget_template_part\s*\(([^)]*)\)")
+JVM_USE = re.compile(r"^import\s+(?:static\s+)?([\w.]+?)(\.\*)?(?:\s+as\s+(\w+))?\s*;?\s*$", re.M)
+MOD = r"^(?:@[\w.]+(?:\([^)\n]*\))?\s+)*(?:(?:public|private|protected|internal|abstract|final|open|sealed|data|inline|value|enum|annotation|static|suspend|const|lateinit|override|operator|infix|tailrec|external|expect|actual|fun(?=\s+interface)|strictfp|non-sealed)\s+)*"
+JVM_TYPE = re.compile(MOD + r"(?:class|interface|object|record|typealias|@interface|enum)\s+(\w+)", re.M)
+KT_REST = re.compile(MOD + r"(?:fun|val|var)\s+(?:<[^>\n]*>\s*)?(?:[\w<>?,* ]+\.)?(\w+)", re.M)
+
+
+class Names:
+    """PHP, Kotlin and Java name what they use, not its file. So first learn which file declares which name."""
+
+    def __init__(self, root, code):
+        self.root, self.known, self.home, self.near, self.own = root, set(code), {}, collections.defaultdict(dict), {}
+        for n in code:
+            if not n.endswith(NAMED):
+                continue
+            text = self.bare(n, (root / n).read_text(encoding="utf-8", errors="replace"))
+            if n.endswith(".php"):
+                m = re.search(r"^\s*namespace\s+([\w\\]+)\s*[;{]", text, re.M)
+                space = m.group(1).replace("\\", ".") if m else ""
+                names = re.findall(r"^\s*(?:(?:abstract|final|readonly)\s+)*(?:class|interface|trait|enum)\s+(\w+)", text, re.M)
+                names += [] if names else re.findall(r"^\s*function\s+&?(\w+)\s*\(", text, re.M)
+            else:
+                m = re.search(r"^\s*package\s+([\w.]+)", text, re.M)
+                space = m.group(1) if m else ""
+                names = JVM_TYPE.findall(text) + (KT_REST.findall(text) if n.endswith(".kt") else [])
+            self.own[n] = space, set(names)
+            for name in set(names):
+                full = f"{space}.{name}".strip(".")
+                clash = self.home.get(full, n) != n
+                self.home[full] = None if clash else n  # two files with one name: nobody can tell which is meant
+                self.near[space][name] = self.home[full]
+
+    @staticmethod
+    def bare(name, text, strings=False):
+        """The code without comments, and without what stands in quotes."""
+        if name.endswith(".php"):
+            text = "\n".join(re.findall(r"<\?(?:php|=)(.*?)(?:\?>|\Z)", text, re.S))
+        rx = r'"""(?s:.*?)"""|"(?:\\.|[^"\\])*"|' + (r"'(?:\\.|[^'\\])*'" if name.endswith(".php") else r"'(?:\\.|[^'\\\n])'") + r"|//[^\n]*|/\*(?s:.*?)\*/" + (r"|\#(?!\[)[^\n]*" if name.endswith(".php") else "")
+        return re.sub(rx, lambda m: m.group() if strings and m.group()[0] in "\"'" else '""' if m.group()[0] in "\"'" else " ", text)
+
+    def full(self, dotted):
+        """The file that declares this name, or the class around it."""
+        while dotted:
+            if dotted in self.home:
+                return self.home[dotted]
+            dotted = dotted.rpartition(".")[0]
+
+    def beside(self, space, text, skip):
+        """Names from the same package need no import. Capital letters or a call, so a local variable is no link."""
+        rows = {k: v for k, v in self.near.get(space, {}).items() if v and k not in skip}
+        words = set(re.findall(r"(?<![\w$\\])([A-Z]\w*)", text)) | set(re.findall(r"(?<![\w$\\>:.])(\w+)\s*\(", text))
+        return [rows[w] for w in sorted(words & set(rows))]
+
+    def imports(self, name, text):
+        raw, (space, own) = text, self.own.get(name, ("", set()))
+        text, found, said = self.bare(name, raw), [], set(own)
+        if name.endswith(".php"):
+            for m in PHP_USE.finditer(text):
+                head, _, group = m.group(1).partition("{")
+                for one in (group.rstrip("} \n").split(",") if group else head.split(",")):
+                    path, _, alias = re.sub(r"^\s*(function|const)\s+", "", (head + one.strip() if group else one)).strip().strip("\\").partition(" as ")
+                    path = path.strip().replace("\\", ".")
+                    if hit := self.full(path):
+                        found.append((hit, False))
+                    said.add(alias.strip() or path.rpartition(".")[2])
+            found += [(self.home.get(m.replace("\\", ".").strip(".")), False) for m in re.findall(r"\\?\w+(?:\\\w+)+", text)]
+            for m in PHP_NEED.finditer(self.bare(name, raw, True)):
+                quoted = re.findall(r"['\"]([^'\"$]+)['\"]", m.group(1) or m.group(2) or "")
+                if quoted:
+                    tail = "-".join(quoted) + ".php" if m.group(2) else quoted[-1]
+                    found.append((self.file(name, tail), True))
+            if space:  # a function that is not in this namespace is looked up in the global one
+                found += [(f, False) for f in self.beside("", re.sub(r"(?<!\w)[A-Z]\w*(?!\s*\()", "", text), said | set(self.near[space]))]
+        else:
+            for path, star, alias in JVM_USE.findall(text):
+                if star:
+                    found += [(f, False) for f in self.beside(path, text, said)]
+                    found.append((self.home.get(path), False))
+                else:
+                    found.append((self.full(path) if path.rpartition(".")[0] else None, False))
+                    said.add(alias or path.rpartition(".")[2])
+            text = JVM_USE.sub("", text)
+        return found + [(f, False) for f in self.beside(space, text, said)]
+
+    def file(self, here, tail):
+        """An include, also when a constant or function gives the first part of the path."""
+        for c in (posixpath.join(posixpath.dirname(here), tail.lstrip("/")), tail.lstrip("/")):
+            if (c := posixpath.normpath(c)) in self.known:
+                return c
+        ends = [n for n in self.known if n.endswith("/" + posixpath.normpath(tail).lstrip("./"))]
+        return ends[0] if len(ends) == 1 else None
+
+
+def package_roots(names):
+    """Kotlin and Java sit under app/src/main/java/com/firm/product. Those folders say nothing, so parts are counted below them."""
+    roots = collections.defaultdict(list)
+    for n in names:
+        if n.endswith((".kt", ".java")) and (m := re.match(r"(?:.*/)?src/\w+/(?:java|kotlin)/", n)):
+            roots[m.group()].append(posixpath.dirname(n))
+    return {r: posixpath.commonpath(folders) for r, folders in roots.items()}
+
+
 def circles(graph):
     """Groups of nodes that can all reach each other (Tarjan, without recursion)."""
     index, low, stack, on, out = {}, {}, [], set(), []
@@ -191,10 +296,19 @@ def loop(group, graph):
     return " -> ".join(best + best[:1])
 
 
+SHORT = []  # (long package folders, what to print in their place)
+
+
+def brief(text):
+    for long, short in SHORT:
+        text = re.sub(rf"(?<![\w/]){re.escape(long)}(?![\w])", short, text)
+    return text
+
+
 def show(title, rows, limit):
     print(f"\n{title}")
     for r in rows[:limit]:
-        print("  " + r)
+        print("  " + brief(r))
     if len(rows) > limit:
         print(f"  and {len(rows) - limit} more")
     if not rows:
@@ -205,6 +319,7 @@ def main():
     ap = argparse.ArgumentParser()
     ap.add_argument("scope", nargs="?", default="")
     ap.add_argument("--depth", type=int, default=2)
+    ap.add_argument("--never", action="append", default=[])
     a = ap.parse_args()
     root, _ = s.here()
     listed = s.git("-c", "core.quotepath=false", "ls-files", "--cached", "--others", "--exclude-standard", cwd=root).splitlines()
@@ -213,19 +328,19 @@ def main():
     scope = a.scope.replace("\\", "/").strip("/")
     scope = "" if scope == "." else scope
     names = sorted({n for n in listed if not SKIP.search(n) and (root / n).is_file()})
-    code = [n for n in names if n.endswith(JS + (".py",)) and (root / n).stat().st_size < 400_000]
+    code = [n for n in names if n.endswith(JS + NAMED + (".py",)) and (root / n).stat().st_size < 400_000]
     known, tests = set(code), {n for n in code if TEST.search(n)}
-    js, py = Js(root, names, known), Py(known)
+    js, py, by_name = Js(root, names, known), Py(known), Names(root, code)
     use = [n for n in code if n not in tests and (not scope or n.startswith(scope + "/"))]
     if not use:
-        sys.exit("STOP: no JavaScript, TypeScript or Python here. Read the imports by hand.")
+        sys.exit("STOP: no JavaScript, TypeScript, Python, PHP, Kotlin or Java here. Read the imports by hand.")
 
     lines, graph, loads, broken, lost = {}, {n: set() for n in use}, {n: set() for n in use}, [], 0
     for n in use:
         text = (root / n).read_text(encoding="utf-8", errors="replace")
         lines[n] = text.count("\n") + 1
         try:
-            found = (py if n.endswith(".py") else js).imports(n, text)
+            found = (py if n.endswith(".py") else by_name if n.endswith(NAMED) else js).imports(n, text)
         except (SyntaxError, ValueError, RecursionError):
             broken.append(n)
             continue
@@ -237,7 +352,14 @@ def main():
                     loads[n].add(target)
 
     base = scope.count("/") + 1 if scope else 0
-    part = lambda n: "/".join(n.split("/")[:-1][:base + a.depth]) or "(top folder)"  # noqa: E731
+    roots = package_roots(use)
+    SHORT.extend(sorted(((common, re.sub(r"src/\w+/(java|kotlin)/$", "", r) + "...") for r, common in roots.items()), key=lambda x: -len(x[0])))
+
+    def part(n):
+        top = next((common for r, common in roots.items() if n.startswith(r)), "")
+        skip = max(base, len(top.split("/"))) if top else base
+        return "/".join(n.split("/")[:-1][:skip + a.depth]) or "(top folder)"
+
     changes, together, commits = collections.Counter(), collections.Counter(), 0
     log = s.git("-c", "core.quotepath=false", "log", "--no-merges", "--since=180 days ago", "-n", "600", "--format=%x01", "--name-only", "--relative", cwd=root)
     for block in log.split("\x01")[1:]:
@@ -263,10 +385,18 @@ def main():
     other = collections.Counter(pathlib.PurePosixPath(n).suffix for n in names if pathlib.PurePosixPath(n).suffix in OTHER)
     if other:
         print("NOT covered:", ", ".join(f"{c} {e} files" for e, c in other.most_common(4)))
+    if SHORT:
+        print(f"Names are short here: {SHORT[0][1]} stands for {SHORT[0][0]}" + (", and so on for each module." if len(SHORT) > 1 else ""))
     if broken:
         print("Could not read:", ", ".join(broken[:5]))
     if lost:
         print(f"{lost} local imports point to files that were not found, so some links may be missing.")
+    for rule in a.never:
+        f, arrow, t = (x.strip().replace("\\", "/").strip("/") for x in rule.partition("->"))
+        under = lambda n, p: any(x == p or x.startswith(p + "/") for x in (n, brief(n)))  # noqa: E731
+        if not arrow or not any(under(n, f) for n in use) or not any(under(n, t) for n in use):
+            sys.exit(f"STOP: write a rule as --never \"folder -> folder\", with folders that hold code. Got: {rule}")
+        show(f"RULE: {f} never uses {t}. Broken by", [f"{n} -> {x}" for n in use if under(n, f) for x in sorted(graph[n]) if under(x, t) and not under(x, f)], 40)
     show("PARTS (files, lines, parts that use it, parts it uses, file changes)", [f"{p}: {size[p]} files, {loc[p]} lines, used by {into[p]}, uses {len(folders[p])}, {moved[p]} changes" for p in sorted(size, key=lambda p: -loc[p])], 22)
     show("LINKS between parts (pairs of files)", [f"{f} -> {t}: {n}" for (f, t), n in edges.most_common()], 30)
     show("PARTS THAT DEPEND ON EACH OTHER", [loop(c, folders) + (f"  ({len(c)} parts in this knot)" if len(c) > 2 else "") for c in circles(folders)], 6)

@@ -92,6 +92,12 @@ def write(path, text):
     os.replace(tmp, path)
 
 
+def decisions(code):
+    """The choices made with the design mode, by diagram number."""
+    path = NOTES / f"{code} decisions.json"
+    return json.loads(path.read_text(encoding="utf-8")) if path.is_file() else {}
+
+
 def save_note(code, note):
     write(NOTES / f"{code}.json", json.dumps(note, ensure_ascii=False, indent=1) + "\n")
 
