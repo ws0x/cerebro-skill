@@ -84,6 +84,8 @@ Two facts decide it, and `findings.py` looks it up:
 
 A promise is a rule, target or guarantee you can point to: a decision record, a test, a contract, the words on the screen. Can't name one? Then `breaks` stays empty.
 
+Data that is lost and can't be brought back is always "fix now": set `loses_data` to true, also off the main path.
+
 ## Not weak points
 
 - Being simple: one server, one database, a direct call, a monolith. Silence about the limits is the problem, not simplicity.

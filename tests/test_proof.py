@@ -7,7 +7,7 @@ P1="- Aa => src/b/x.ts\n- Bb => src/b/x.ts\n"
 c,o=pub("03",A+","+B,P1,arrow="blue");ok("arrow needs proof",c!=0 and "no proof for the arrow 'aa -> bb'" in o,o)
 c,o=pub("03",A+","+B,P1+"- Bb -> Aa => src/b/x.ts",arrow="blue");ok("arrow the other way round",c!=0 and "other way round" in o,o)
 c,o=pub("03",A+","+B,P1+"- Aa -> Bb => planned: it will call it later",arrow="blue");ok("planned arrow must be dashed",c!=0 and "draw it dashed" in o,o)
-c,o=pub("03",A+","+B+',K("blue","code","Cc","x")',P1+"- Cc => same as Aa\n- Aa -> Bb -> Cc => src/b/x.ts:1\n- Old => src/b/x.ts",arrow="blue");ok("one line proves a chain, spare lines are named",c==0 and "2 arrows" in o and "match nothing in the drawing: old" in o,o)
+c,o=pub("03",A+","+B+',K("blue","code","Cc","x")',P1+"- Cc => same as Aa\n- Aa -> Bb -> Cc => src/b/x.ts:1",arrow="blue");ok("one line proves a chain",c==0 and "2 arrows" in o,o)
 c,o=pub("03",A+","+A,"- Aa => src/b/x.ts");ok("same title twice",c!=0 and "two cards are called" in o,o)
 c,o=pub("03",'K("red","warn","Aa","x")',"- Aa => planned: only seen when opened",mode="design");ok("a design may argue in red",c==0,o)
 git("add","-A");subprocess.run(["git","-c","user.name=Mona Adel","-c","user.email=m@t.t","commit","-qm","m"],cwd=P,check=True)

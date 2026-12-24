@@ -79,7 +79,7 @@ def links(elements, proof, root):
 
 
 def unproved(elements, proof, root, mode):
-    """What the proof file does not cover, and proof lines that match nothing."""
+    """What the proof file does not cover, and proof lines that prove nothing in the drawing."""
     cards, arrows, twice, _ = parts(elements, mode)
     bad = {title: why for title, p in proof.items() if (why := s.weak(p, root, {t for t, q in proof.items() if not q.lower().startswith("same as")}))}
     wrong = [f"two cards are called '{t}'. Proof is found by title, so rename one" for t in twice]
@@ -97,8 +97,13 @@ def unproved(elements, proof, root, mode):
             wrong.append(f"the arrow '{a} -> {b}' is not a fact yet, so draw it dashed: dash=True, or in lanes (step, label, 0, True)")
     known = set(cards) | {t for t in proof if t.startswith("bar:")}
     drawn = {(a, b) for a, b, _ in arrows}
-    spare = [t for t in proof if t not in known and "->" not in t] + [f"{a} -> {b}" for a, b in steps if (a, b) not in drawn]
-    return wrong, spare
+    for t in (t for t in proof if t not in known and "->" not in t):
+        near = s.close(t, [c for c in cards if c not in proof] or cards)
+        wrong.append(f"the proof line '{t}' has no card" + (f". Is it '{near[0]}'?" if near else ". Remove the line, or draw it"))
+    for a, b in (pair for pair in steps if pair not in drawn):
+        unknown = [t for t in (a, b) if t not in cards]
+        wrong.append(f"the proof line '{a} -> {b}' has no arrow" + (f": no card is called '{unknown[0]}'" if unknown else " from the first card to the second" if (b, a) not in drawn else ": it is drawn the other way round"))
+    return wrong
 
 
 def stale(code, number, diagram, root, proof_text, elements):
@@ -116,8 +121,8 @@ def stale(code, number, diagram, root, proof_text, elements):
     new_words = {s.title(next(e for e in es if e["fontSize"] == 18)) for es in said.values() if any(e["fontSize"] == 18 for e in es) and any(flat(e["text"]) not in words for e in es)}
     out = []
     for title, places in s.follow(root, s.kept_lines(code, number, diagram, root)).items():
-        if title in now and title not in new_words:
-            out += [(title, f"{path}:{a}", to) for path, (a, _), to in s.left(places, now[title])]
+        if title in now:  # new words answer a changed line. They don't correct a line number
+            out += [(title, f"{path}:{a}", to) for path, (a, _), to in s.left(places, now[title]) if to or title not in new_words]
     return out
 
 
@@ -139,6 +144,8 @@ def main():
     if s.find(known, root, repo) != a.code:
         sys.exit(f"NOT SAVED: {a.code} is another project. Run this from inside {known[a.code]['folder']}.")
     note = known[a.code]
+    if a.mode not in s.MODES:
+        sys.exit(f"NOT SAVED: '{a.mode}' is not a mode." + (f" Did you mean {near[0]}?" if (near := s.close(a.mode, s.MODES)) else "") + " The modes are: " + ", ".join(s.MODES))
     if not re.fullmatch(r"\d{2,}", a.number):
         sys.exit("NOT SAVED: write the number with two digits, such as 05.")
     for what, name in (("purpose", a.purpose), ("project name", note["name"])):
@@ -173,8 +180,7 @@ def main():
     cards, arrows, _, loose = parts(elements)
     if not cards:
         wrong.append("no cards found. Draw them with the kit's card()")
-    missing, spare = unproved(elements, proof, root, a.mode)
-    wrong += missing
+    wrong += unproved(elements, proof, root, a.mode)
     plan = s.blueprint(a.code)
     if a.mode == "blueprint":
         if any("Dashed: missing" in e.get("text", "") for e in elements):
@@ -249,8 +255,6 @@ def main():
     s.save_note(a.code, note)
     if loose:
         print(f"LOOK: {loose} arrows don't join two cards, so nobody checked their proof. Join them with d.link, or give d.arrow both ids.")
-    if spare:
-        print("LOOK: these proof lines match nothing in the drawing: " + ", ".join(spare[:8]))
     whole = [f for t, p in proof.items() if t in cards for f in s.cited(p, root)[0] if not s.spans(p, f) and (recorded or {}).get("marks", {}).get(f, m := s.meaning(f, (root / f).read_bytes())) != m]
     if whole:
         print("LOOK: these files changed, and their cards name no line, so nobody knows if the card is still right: " + ", ".join(dict.fromkeys(whole)))
@@ -268,4 +272,5 @@ def main():
     print(f"Script for the next update: {baseline.with_name(label + '.py')}")
 
 
-main()
+if __name__ == "__main__":
+    main()

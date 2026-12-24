@@ -112,11 +112,16 @@ elif sys.argv[1:2] == ["right"]:
     proof = s.read_proof(text)
     if bad := [f"'{t}': {why}" for t, p in proof.items() if (why := s.weak(p, root, {t for t, q in proof.items() if not q.lower().startswith("same as")}))]:
         sys.exit("STOP: it is not right any more:\n" + "\n".join(f"- {b}" for b in bad[:12]))
-    lined = {f for f, _, _ in (x for places in went.values() for x in places)}
+    whole = {f for p in proof.values() for f in s.cited(p, root)[0] if not s.spans(p, f)}
+    lined = {f for f, _, _ in (x for places in went.values() for x in places)} - whole
     changed = [f"'{t}' ({f}:{a})" for t, places in went.items() for f, (a, _), to in places if not to]
     changed += [f for f, m in (d.get("marks") or {}).items() if f not in lined and s.meaning(f, (root / f).read_bytes()) != m]
     if changed and "--read-again" not in sys.argv:
         sys.exit("STOP: what it cites says something else now: " + ", ".join(changed[:10]) + ". Read that. Is a card wrong? Draw it again. Is everything still right? Add --read-again")
+    for t, places in went.items():
+        for f, (a, b), to in places:
+            if not to:
+                print(f"'{t}' cites {f}:{a}, which now reads: {' / '.join(x.strip() for x in s.rows((root / f).read_bytes())[a - 1:b][:3])[:160]}")
     s.write(kept, text)
     s.write(kept.with_name(f"{code}-{number}.lines.json"), s.json.dumps(s.quotes(root, text), ensure_ascii=False))
     d |= {"commit": s.git("rev-parse", "HEAD", cwd=root), "right": f"{time.strftime('%Y-%m-%d')}"} | s.sources(root, text, d.get("mode", ""))
@@ -153,5 +158,7 @@ if p := s.blueprint(code):
     print(f"Blueprint: {p['status']} since {p['date']}: {p['goal']} (blueprint.py shows it)")
 for n, d in sorted(s.decisions(code).items()):
     print(f"Decision: {code}-{n}, {d['status']}: {d['question']} (decisions.py {n} shows it)")
-if (s.NOTES / f"{code} findings.json").is_file():
-    print("Findings: run findings.py to see them")
+if (book := s.findings(code))["findings"]:
+    still = [f for f in book["findings"].values() if f["status"] == "open"]
+    moved = s.moved_findings(root, code, book)
+    print(f"Findings: {len(still)} open, {sum(f['level'].startswith('1') for f in still)} to fix now" + (f". LOOK AGAIN at {len(moved)}: the code they name changed" if moved else "") + " (findings.py shows them)")

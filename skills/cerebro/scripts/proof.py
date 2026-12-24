@@ -1,19 +1,40 @@
-"""Show each line a proof file points to, beside the card or arrow it should prove. Run it inside the project.
+"""Show what each card says above the lines that should prove it. Run it inside the project.
 
 python -I proof.py ABC-05.md
 python -I proof.py ABC-05.md --move       for an update: first write the new numbers of lines that only moved into this file
 
+With the drawing script ABC-05.py beside it, it also says which cards and arrows still lack proof.
 For a diagram that was saved before, it says which cited lines moved, and which say something else now.
 
 Read it like a stranger: does this line, or this answer of the user, really show that? Files without a line number are only named. Give them one.
 """
 import pathlib
+import json
 import re
 import sys
+import tempfile
 
 sys.dont_write_bytecode = True
 sys.path.insert(0, str(pathlib.Path(__file__).resolve().parent))
+import draw  # noqa: E402
+import publish  # noqa: E402
 import shared as s  # noqa: E402
+
+
+def drawing(script):
+    """The elements this script draws, and {card title: the other words on it}."""
+    with tempfile.TemporaryDirectory(ignore_cleanup_errors=True) as t:
+        elements = json.loads(draw.make(script.resolve(), pathlib.Path(t)).read_text(encoding="utf-8"))["elements"]
+    boxes, title, says = s.boxes(elements), {}, {}
+    texts = [(next((g for g in e["groupIds"] if g in boxes), None), e) for e in elements if e["type"] == "text"]
+    for g, e in texts:
+        if g and e["fontSize"] == 18:
+            title[g] = s.title(e)
+    for g, e in texts:
+        if g in title and s.title(e) != title[g]:
+            says.setdefault(title[g], []).append(" ".join(e["text"].split()))
+    return elements, says
+
 
 def shown(root, proof):
     """The cited lines. At most 6 for each place, and nothing from files that hold keys."""
@@ -53,15 +74,18 @@ def main():
         if s.DIAGRAMS and file.resolve().is_relative_to(s.DIAGRAMS.resolve()):
             sys.exit("STOP: this is the saved proof. Copy it to a temporary folder first.")
         fresh = s.renumber(text, went)
-        print(f"{sum(a != b for a, b in zip(text.splitlines(), fresh.splitlines()))} proof lines have new line numbers.")
+        print(f"New line numbers in {sum(a != b for a, b in zip(text.splitlines(), fresh.splitlines()))} of the proof lines.")
         s.write(file, fresh)
         text = fresh
     proof = s.read_proof(text)
+    script, elements, says = file.with_suffix(".py"), [], {}
+    if script.is_file():
+        elements, says = drawing(script)
     bad = 0
     for title, line in proof.items():
         why = s.weak(line, root, {t for t, q in proof.items() if not q.lower().startswith("same as")}) if s.DIAGRAMS else None
         bad += bool(why)
-        print(f"\n{title}" + (f"\n  WEAK: {why}" if why else ""))
+        print(f"\n{title}" + (f'\n  says: {" | ".join(says[title])}' if title in says else "") + (f"\n  WEAK: {why}" if why else ""))
         for path, (a, b), to in s.left(went.get(title, []), line):
             print(f"  {'MOVED' if to else 'CHANGED'} since it was saved: {path}:{a} " + (f"is at line {to[0]} now" if to else "says something else now. Read it, and correct the card"))
         files, folders, _ = s.cited(line, root)
@@ -70,7 +94,11 @@ def main():
         print("\n".join("  " + x for x in shown(root, line)) or "  " + line)
         for n in s.answers(line) if told and line.lower().startswith("from you") else []:
             print(f"  answer {n}: {' '.join(told[n - 1])}" if 1 <= n <= len(told) else f"  there is no answer {n}")
-    sys.exit(bad > 0)
+    # weak lines are shown above, each beside its card. A design may argue in red, so an unknown mode counts as one
+    lacks = [w for w in publish.unproved(elements, proof, root, (drawn or {}).get("mode", "design")) if not w.startswith("weak proof")] if elements and s.DIAGRAMS else []
+    if lacks:
+        print("\nSTILL TO DO:\n" + "\n".join(f"- {x}" for x in lacks))
+    sys.exit(bad > 0 or bool(lacks))
 
 
 main()

@@ -46,9 +46,9 @@ def draw(num,body="Runs.",title=None):
 pr=T/"p.md";pr.write_text("- One => src/a/one.ts\n- Plan => planned: loses no work\n## Decision\nPick one.",encoding="utf-8")
 c,o=run("publish.py","TST","01","Login","design",draw("01"),pr);ok("publish still works",c==0,o);ok("file has code, project and purpose",(D/"TST-01 - Test Shop - Login.excalidraw").is_file(),o)
 for what,title in (("no project","TST-02: Login"),("wrong number","TST-03: Test Shop, login"),("glued name","TST-02: Test Shopping, login")):
-    c,o=run("publish.py","TST","02","Login","x",draw("02",title=title),pr);ok("title refused: "+what,c!=0 and "32px title" in o,o)
-c,o=run("publish.py","TST","02","Test Shop Login","x",draw("02"),pr);ok("project name given twice",c!=0 and "only the purpose" in o,o)
-c,o=run("publish.py","TST","02","A/B","x",draw("02"),pr);ok("slash in purpose",c!=0 and "NOT SAVED" in o,o)
+    c,o=run("publish.py","TST","02","Login","lifecycle",draw("02",title=title),pr);ok("title refused: "+what,c!=0 and "32px title" in o,o)
+c,o=run("publish.py","TST","02","Test Shop Login","lifecycle",draw("02"),pr);ok("project name given twice",c!=0 and "only the purpose" in o,o)
+c,o=run("publish.py","TST","02","A/B","lifecycle",draw("02"),pr);ok("slash in purpose",c!=0 and "NOT SAVED" in o,o)
 if READY:
     r=subprocess.run([sys.executable,"-X","utf8",str(SK/"kit"/"render.py"),str(T/"png"),str(D/"TST-01 - Test Shop - Login.excalidraw")],env=seeing,capture_output=True,text=True,encoding="utf-8")
     p=T/"png"/"TST-01 - Test Shop - Login.png";ok("preview is a picture",r.returncode==0 and p.read_bytes()[:4]==b"\x89PNG" and p.stat().st_size>20000,r.stdout+r.stderr)
@@ -57,7 +57,7 @@ r=subprocess.run([sys.executable,"-X","utf8",str(SK/"kit"/"render.py"),str(T/"pn
 c,o=run("project.py");ok("unchanged",'its files are unchanged' in o,o)
 w("src/b/two.ts","//x\n");c,o=run("project.py");ok("other file changed: still fine",'its files are unchanged' in o,o)
 w("src/a/one.ts","//x\n");c,o=run("project.py");ok("uncommitted change seen",'LOOK AGAIN: 1 of 1' in o,o)
-c,o=run("publish.py","TST","02","Login","x",draw("02","mail a@b.com"),pr);ok("email blocked",c!=0 and "email" in o,o)
+c,o=run("publish.py","TST","02","Login","lifecycle",draw("02","mail a@b.com"),pr);ok("email blocked",c!=0 and "email" in o,o)
 c,o=run("publish.py","TST","02","Change It","change",draw("02"),pr);c,o=run("project.py");ok("change is a snapshot","a snapshot of one change" in o,o)
 nf=D/"_Cerebro"/"TST.json";j=json.loads(nf.read_text("utf-8"));j["diagrams"]["01"]["commit"]="deadbeef"*5;nf.write_text(json.dumps(j),"utf-8")
 (D/"TST-09 mine.excalidraw").write_text("{}");clash=D/"TST-01 - Big Shop - Login.excalidraw";clash.write_text("mine")
@@ -78,7 +78,7 @@ ID="two-writers--import-job+orders-api"
 c,o=add([F()],unknown=["backups: no access"]);ok("add",c==0 and "[fix now]" in o and ID in o and "no access" in o,o)
 c,o=add([F(parts=["import job","orders api"],title="Reworded",breaks="",main_path=False)]);ok("same identity, new level",o.count(ID)==1 and "[just note it]" in o,o)
 c,o=run("findings.py","accept",ID,"one admin only");c,o=add([F()]);ok("accepted stays accepted",f"accepted: {ID}" in o and "[fix now]" not in o,o)
-c,o=run("findings.py","fixed",ID,"PR 3");c,o=add([F()]);ok("fixed comes back open","came back" in o,o)
+c,o=run("findings.py","fixed",ID,"src/a/one.ts:1 has one owner now");c,o=add([F()]);ok("fixed comes back open","came back" in o,o)
 c,o=add([]);ok("missing is not fixed","Not seen this time" in o and "[fix now]" in o,o)
 c,o=add([],checked=("coupling",));ok("unchecked group says nothing","Not seen" not in o,o)
 for name,fs,k in [("unknown kind",[F(kind="nope")],{}),("no evidence",[F(evidence=" ")],{}),("main_path text",[F(main_path="yes")],{}),("group not checked",[F(kind="circle")],{}),("twice",[F(),F()],{}),("leak",[F(evidence="ghp_"+"a"*30)],{}),("bad group",[F()],{"checked":["x"]}),("not a dict",["x"],{}),("kind is a list",[F(kind=["a"])],{}),("checked nested",[F()],{"checked":[["a"]]})]:

@@ -15,7 +15,7 @@ Read [debt.md](../reference/debt.md), and the part of [systems.md](../reference/
    - *Alive?* Nobody changes it and it is off the main path: `main_path` is false.
    - *Can't tell?* It goes in `unknown` with what is missing. Not a finding, and not "fine".
 4. **Fix.** The smallest step that removes it, what it costs, and whether it can be undone.
-5. **Save:** `python -I "SKILL/scripts/findings.py" add audit.json`. Its first lines show the format. Accepted findings stay accepted.
+5. **Save:** `python -I "SKILL/scripts/findings.py" add audit.json`. Its first lines show the format. Accepted findings stay accepted. Later: `accept ID "why"` after the user said so, `fixed ID "src/a.ts:40 checks it now"` when you saw the line.
 
 **Draw** one diagram, 3 to 8 findings:
 - First a map: the 4 to 7 parts the findings touch, in the order work passes through them, with the finding's number on the weak ones. Without it this is only a list.
@@ -29,4 +29,4 @@ In the report, say which finding deserves a `design` and which is just a fix.
 
 Nothing serious? Say so, and don't draw. **Never promise it is complete.** A second audit finds a slightly different list, so don't run it in a loop until it is empty.
 
-**Security gaps** follow the rule in [security](security.md): general words in the drawing and in audit.json, details in the reply.
+**Security gaps** follow the rule in [security](security.md): general words in the drawing and in audit.json, details in the reply. As evidence name the folder, not the line.

@@ -51,10 +51,10 @@ How the code should be divided is `structure` too: it draws today, target and th
 - **Nothing asked:** no code yet? Suggest `blueprint`. Otherwise look at the project, suggest the 2 to 4 diagrams worth having with one reason each, and wait for a pick.
 - **`all`:** every Understand mode with something real to show, except `change`. A small tool may deserve one diagram.
 - **`list`:** show what the script printed as a short table, and stop.
-- **`refresh`:** take the diagrams marked LOOK AGAIN or "new beside them" and read what changed. Redraw one only if a card or arrow is wrong or missing, and say which were still right. For a plan, look for each planned card in the new code: built becomes solid with its file, built differently is redrawn and reported, not built stays dashed.
+- **`refresh`:** take the diagrams marked LOOK AGAIN or "new beside them" and read what changed. Redraw one only if a card or arrow is wrong or missing, and confirm the rest with `project.py right NN`. For a plan, look for each planned card in the new code: built becomes solid with its file, built differently is redrawn and reported, not built stays dashed.
 - **Plain words:** match the question. "How does login work" is `lifecycle`, "is this well built" is `audit`, "should we add a queue" is `design`, "I have an idea for an app" is `blueprint`. Between two: people and approvals is `business`, one request is `lifecycle`.
 - **A small question** with a short answer gets the short answer. Offer the diagram.
-- **A diagram for this question exists:** update it under its own number. Copy its `ABC-NN.py` and `ABC-NN.md` from the proof folder to `TEMP`, read both, and change only what is no longer true, so the layout stays. Line numbers move: run `proof.py` on the old proof too. Without a script, draw it anew once. Old proof files may lack lines for arrows.
+- **A diagram for this question exists:** update it under its own number. Copy its `ABC-NN.py` and `ABC-NN.md` from the proof folder to `TEMP`, read both, and change only what is no longer true, so the layout stays. Line numbers move: `proof.py TEMP/ABC-NN.md --move` corrects them. Without a script, draw it anew once.
 
 **The modes build on each other,** in this order: understand, judge, decide, check the change, refresh. Reuse before you read again:
 
@@ -96,7 +96,7 @@ Say in a few lines what you will draw and why, then go on. Write one script per 
 
 1. `python -I "SKILL/scripts/draw.py" TEMP/ABC-NN.py` draws, checks and makes a preview. Repeat until `PROBLEMS: 0`. It takes several scripts at once.
 2. **Look at the picture.** The checker can't see a confusing layout.
-3. `python -I "SKILL/scripts/proof.py" TEMP/ABC-NN.md` prints the cited lines. Does each really show its card or arrow? The facts in the title chips count too. Remove what you can't prove, and soften words that claim more than you saw.
+3. `python -I "SKILL/scripts/proof.py" TEMP/ABC-NN.md` prints what each card says above its cited lines, and what lacks proof. Does each line really show it? The facts in the title chips count too. Remove what you can't prove, and soften words that claim more than you saw.
 4. Answer the mode's question using only the picture. If a new developer couldn't within 5 minutes, simplify.
 
 ## 6. Save

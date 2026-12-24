@@ -1,5 +1,6 @@
 """Where things live, and the project notes. The notes sit beside the diagrams so a skill update can't wipe them."""
 import difflib
+import difflib
 import hashlib
 import json
 import os
@@ -266,6 +267,7 @@ def secret(path):
 
 
 DOC = re.compile(r"\.(md|mdx|txt|rst|adoc)$", re.I)
+MODES = sorted(f.stem for f in (pathlib.Path(__file__).resolve().parent.parent / "modes").glob("*.md"))
 PLANS = ("design", "blueprint")  # the modes that draw what is not built yet
 DATE = re.compile(r"\b\d{4}-\d\d-\d\d\b|\b\d{1,2} (?:Jan|Feb|Mar|Apr|May|Jun|Jul|Aug|Sep|Oct|Nov|Dec)[a-z]*\b(?: \d{4})?")
 OPEN = re.compile(r"(planned|assumed|not confirmed)\s*:\s*", re.I)  # not a fact yet, so it is drawn dashed
@@ -515,12 +517,39 @@ def renumber(proof_text, went):
         for path in dict.fromkeys(p for p, _, _ in went.get(flat(title.lstrip("-* ")), [])) if arrow else []:
             mine = went[flat(title.lstrip("-* "))]
             to = {was: new for p, was, new in mine if p == path and new and new != was}
-            if not to or not any(p == path for p, _, new in left(mine, rest) if new) or not {was for p, was, _ in mine if p == path} <= set(spans(rest, path)):
+            if not to or not any(p == path for p, _, new in left(mine, rest) if new) or set(spans(rest, path)) <= {new for p, _, new in mine if p == path}:
                 continue
             fresh = lambda m: "{}-{}".format(*new) if (new := to.get((int(m.group(1)), int(m.group(2) or m.group(1))))) and new[1] > new[0] else str(new[0]) if new else m.group()  # noqa: E731, B023
             rest = place(path).sub(lambda m: m.group(1) + RANGE.sub(fresh, m.group(2)), tidy(rest))  # noqa: B023
         out.append(title + arrow + rest)
     return "\n".join(out)
+
+
+def close(word, known, n=1):
+    """The nearest names, for a message about a typing mistake."""
+    return difflib.get_close_matches(word, sorted(known), n, 0.5)
+
+
+def finding_lines(code):
+    """Where the fingerprints of the evidence are kept, apart from the list people read."""
+    return NOTES / f"{code} proof" / "findings.lines.json"
+
+
+def moved_findings(root, code, book):
+    """Open findings whose evidence says something else now: {id: [places]}. A reason to look, not proof that it is fixed."""
+    path, out = finding_lines(code), {}
+    kept = json.loads(path.read_text(encoding="utf-8")) if path.is_file() else {}
+    for i, f in book["findings"].items():
+        if f["status"] == "open" and i in kept:
+            if gone := [f"{file}:{a}" for file, (a, _), to in follow(root, kept[i]).get("x", []) if not to]:
+                out[i] = gone
+    return out
+
+
+def findings(code):
+    """The weak points found so far, and what the user decided about them."""
+    path = NOTES / f"{code} findings.json"
+    return json.loads(path.read_text(encoding="utf-8")) if path.is_file() else {"findings": {}, "audits": []}
 
 
 def flat(text):
