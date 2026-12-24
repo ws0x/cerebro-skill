@@ -24,6 +24,7 @@ sys.dont_write_bytecode = True
 sys.path.insert(0, str(pathlib.Path(__file__).resolve().parent))
 import carry  # noqa: E402
 import draw  # noqa: E402
+import facts  # noqa: E402
 import share  # noqa: E402
 import shared as s  # noqa: E402
 
@@ -100,13 +101,29 @@ def unproved(elements, proof, root, mode):
     known = set(cards) | (bars or {t for t in proof if t.startswith("bar:")})  # bars drawn by hand have no name to compare
     drawn = {(a, b) for a, b, _ in arrows}
     said = {flat(e["text"]) for e in elements if e["type"] == "text"}  # a chip in the title may have its proof too
-    for t in (t for t in proof if t not in known | said and ("->" not in t or t.startswith("bar:"))):
+    extra = ("the change", "not affected") if mode == "impact" else ("\0",)
+    for t in (t for t in proof if not t.startswith(extra) and t not in known | said and ("->" not in t or t.startswith("bar:"))):
         near = s.close(t, [c for c in cards if c not in proof] or cards)
         wrong.append(f"the proof line '{t}' has no card" + (f". Is it '{near[0]}'?" if near else ". Remove the line, or draw it"))
     for a, b in (pair for pair in steps if pair not in drawn):
         unknown = [t for t in (a, b) if t not in cards]
         wrong.append(f"the proof line '{a} -> {b}' has no arrow" + (f": no card is called '{unknown[0]}'" if unknown else (" from the first card to the second" + (". An arrow is drawn without the ids of both cards" if loose else "")) if (b, a) not in drawn else ": it is drawn the other way round"))
     return wrong
+
+
+def forgotten(proof, root):
+    """impact: files that import the thing about to change, and that no proof line names."""
+    line = proof.get("the change", "")
+    files, folders, _ = s.cited(line, root)
+    if not files and not folders:
+        return ["say what changes, in a line of its own: - The change => src/lib/price.ts (or the line that defines the table, field or setting)"]
+    project = facts.Project(root)
+    thing = {n for path in files + folders for n in project.under(path)}
+    rings = project.users(thing)
+    named = [s.cited(p, root)[:2] for t, p in proof.items() if t != "the change"]
+    named = {f for fs, _ in named for f in fs}, tuple(d for _, ds in named for d in ds)
+    miss = [n for n in (rings[0] if rings else []) if n not in project.tests and n not in named[0] and not n.startswith(named[1] or ("\0",))]
+    return [f"{n} uses it, and no proof line names that file. Draw it, or write: - Not affected: {n} => {n}:LINE and why" for n in miss[:12]] + ([f"and {len(miss) - 12} more users. facts.py --who lists them"] if len(miss) > 12 else [])
 
 
 def stale(code, number, diagram, root, proof_text, elements):
@@ -184,6 +201,7 @@ def main():
     if not cards and not any((e.get("customData") or {}).get("bar") for e in elements):
         wrong.append("no cards found. Draw them with the kit's card()")
     wrong += unproved(elements, proof, root, a.mode)
+    wrong += forgotten(proof, root) if a.mode == "impact" else []
     plan = s.blueprint(a.code)
     if a.mode == "blueprint":
         if any("Dashed: missing" in e.get("text", "") for e in elements):

@@ -24,10 +24,7 @@ It prints the project's code, its diagrams and which may be out of date, and the
 
 - **ASK FIRST:** another project may have replaced this one. Tell the user and wait before you draw.
 - **BEHIND or NOT COMPARED:** say so in one line now and in the report, then go on. Don't pull yourself.
-- **It says "first run":** ask the user which folder to save diagrams in, suggest one in their documents, then run `setup.py folder "PATH"` from the same scripts folder. Go on when it says READY. If only the preview is missing, tell the user and continue without it.
-- **No code yet:** choose 3 capital letters that recall the project and the name people call it, such as `Corner Shop Website`: what the user says, else the title on its screens, else its package name. Run `project.py new ABC "Project Name"`. `project.py rename "New Name"` renames it and lists pictures to redraw.
-
-A plan for something new needs a folder first. Suggest one and make it after a yes.
+- **"First run", no code yet, no folder, or a product in several repositories:** read [first-time](reference/first-time.md).
 
 ## 2. Pick the mode
 
@@ -40,6 +37,7 @@ A plan for something new needs a folder first. Suggest one and make it after a y
 | | [operations](modes/operations.md) | How does it go live, stay up and recover? |
 | | [business](modes/business.md) | How does the work move between people? |
 | | [change](modes/change.md) | What does this pull request change and touch? |
+| | [impact](modes/impact.md) | What breaks if I change or remove this? |
 | **Judge** | [audit](modes/audit.md) | Which design choices will hurt later? |
 | | [security](modes/security.md) | Who can get in, and what stops them? |
 | | [performance](modes/performance.md) | Where does the time go? |
@@ -49,12 +47,12 @@ A plan for something new needs a folder first. Suggest one and make it after a y
 How the code should be divided is `structure` too: it draws today, target and the steps between.
 
 - **Nothing asked:** no code yet? Suggest `blueprint`. Otherwise look at the project, suggest the 2 to 4 diagrams worth having with one reason each, and wait for a pick.
-- **`all`:** every Understand mode with something real to show, except `change`. A small tool may deserve one diagram.
+- **`all`:** every Understand mode with something real to show, except `change` and `impact`. A small tool may deserve one diagram.
 - **`list`:** show what the script printed as a short table, and stop.
 - **`refresh`:** take the diagrams marked LOOK AGAIN or "new beside them" and read what changed. Redraw one only if a card or arrow is wrong or missing, and confirm the rest with `project.py right NN`. For a plan, look for each planned card in the new code: built becomes solid with its file, built differently is redrawn and reported, not built stays dashed.
 - **Plain words:** match the question. "How does login work" is `lifecycle`, "is this well built" is `audit`, "should we add a queue" is `design`, "I have an idea for an app" is `blueprint`. Between two: people and approvals is `business`, one request is `lifecycle`.
 - **A small question** with a short answer gets the short answer. Offer the diagram.
-- **A diagram for this question exists:** update it under its own number. Copy its `ABC-NN.py` and `ABC-NN.md` from the proof folder to `TEMP`, read both, and change only what is no longer true, so the layout stays. Line numbers move: `proof.py TEMP/ABC-NN.md --move` corrects them. Without a script, draw it anew once.
+- **A diagram for this question exists:** update it under its own number. Copy its `ABC-NN.py` and `ABC-NN.md` from the proof folder to `TEMP`, read both, and change only what is no longer true, so the layout stays. Line numbers move: `proof.py TEMP/ABC-NN.md --move` corrects them.
 
 **The modes build on each other,** in this order: understand, judge, decide, check the change, refresh. Reuse before you read again:
 

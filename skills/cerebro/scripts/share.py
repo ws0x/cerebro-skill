@@ -20,7 +20,7 @@ ASKS = {
     "architecture": "What are the parts and how do they talk?", "structure": "How is the code divided, and what depends on what?",
     "lifecycle": "What happens from start to answer, and when it fails?", "data": "Where does data live, who reads it, how long is it kept?",
     "operations": "How does it go live, stay up and recover?", "business": "How does the work move between people?",
-    "change": "What does this change touch?", "audit": "Which design choices will hurt later?", "security": "Who can get in, and what stops them?",
+    "change": "What does this change touch?", "impact": "What breaks if this is changed or removed?", "audit": "Which design choices will hurt later?", "security": "Who can get in, and what stops them?",
     "performance": "Where does the time go?", "design": "How should we build this, and why?",
     "blueprint": "What are we going to build, for whom, and in which order?",
 }
