@@ -50,6 +50,7 @@ out,stuck=now_(was,red(was,"y1"),two("Aa","Bb",300,500));ok("a red arrow moves w
 bent=[dict(e,points=[[0,0],[40,30],[92,0]],height=30) if e["id"]=="y1" else e for e in was];out,stuck=now_(was,bent,two("Aa","Bb",0,500));ok("one led another way by hand is asked about",bool(stuck),str(stuck))
 out,stuck=now_(was,bent,was);ok("and kept where nothing moved",len(out["y1"]["points"])==3 and not stuck,str(stuck))
 small=lambda es: [dict(e,width=150) if e["id"] in ("b1","b2") else e for e in es]
+out,stuck=now_(was,red(was,"y1"),small(was));ok("a red arrow stays tied when its cards change size",REDS(out)==["y1"] and out["y1"]["startBinding"]["elementId"]=="b1" and out["y1"]["endBinding"]["elementId"]=="b2",str((stuck,out["y1"])))
 out,stuck=now_(was,C_(1,0,"Aa"),small(C_(1,0,"Aa")+C_(2,300,"Bb")));ok("a deleted card never leaves an empty box",bool(stuck),str(sorted(out)))
 N={"AAA":{"folder":str(P),"repo":"","diagrams":{}},"BBB":{"folder":str(T/"wt"),"repo":"","diagrams":{}}};git("worktree","add","-q",str(T/"wt"))
 ok("a worktree with its own code",s.find(N,T/"wt","")=="BBB" and s.find({"AAA":N["AAA"]},T/"wt","")=="AAA" and s.find(N,P,"")=="AAA")

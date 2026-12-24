@@ -148,8 +148,10 @@ def carry(base, user, new):
             if e.get("containerId"):
                 e["containerId"] = ids.get(e["containerId"])
             for end in ("startBinding", "endBinding"):
-                if e.get(end):
-                    e[end]["elementId"] = ids.get(e[end]["elementId"])
+                if e.get(end) and (to := ids.get(e[end]["elementId"])):
+                    e[end]["elementId"] = to
+                elif e.get(end):  # that card has another size now, and the new arrow knows it
+                    e[end] = copy.deepcopy(next((o.get(end) for o in new if o["id"] == e["id"]), None))
         if e.get("containerId") not in there:
             e["containerId"] = None
         for end in ("startBinding", "endBinding"):
