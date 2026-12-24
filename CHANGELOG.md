@@ -1,5 +1,10 @@
 # Changelog
 
+## Not released yet
+
+- A plan drawn before there was code is marked for a second look once code is added
+- How to use it in Codex and Antigravity
+
 ## 1.0.0 (24 December 2026)
 
 The first release.

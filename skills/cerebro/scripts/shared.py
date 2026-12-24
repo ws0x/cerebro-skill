@@ -236,6 +236,38 @@ def near(name, folders, beside):
 NOISE = re.compile(r"(^|/)(tests?|__tests__|e2e|__mocks__|fixtures)/|[._-](test|spec|stories|snap)\.|\.(png|jpe?g|svg|webp|md|lock|log)$|(^|/)\.")
 
 
+CODE = {k for kinds in COMMENT.values() for k in kinds} - {".yml", ".yaml", ".toml", ".jsonc"} | {".php", ".vue", ".svelte", ".astro", ".html", ".css", ".scss", ".h", ".hpp", ".m", ".prisma", ".graphql", ".tf"}
+
+
+def is_code(name):
+    return pathlib.PurePosixPath(name).suffix.lower() in CODE and not NOISE.search(name)
+
+
+def is_plan(proof_text):
+    return any((m := OPEN.match(p)) and m.group(1).lower() == "planned" for p in read_proof(proof_text).values())
+
+
+def since(root, commit):
+    """Code files added or changed after this commit, saved in Git or not. Without a commit: all of them."""
+    names = git("-c", "core.quotepath=false", "ls-files", "--others", "--exclude-standard", *([] if commit else ["--cached"]), cwd=root).splitlines()
+    names += git("-c", "core.quotepath=false", "diff", "--name-only", commit, cwd=root).splitlines() if commit else []
+    return [n for n in sorted(set(names)) if is_code(n) and (root / n).is_file()]
+
+
+def built(root, diagram):
+    """A plan rests on no file, so ask what was written after it. A reason to compare them, not proof that it was built."""
+    commit, drafts, new = diagram.get("commit"), diagram.get("plan") or {}, []
+    if commit and not git("rev-parse", "--verify", "--quiet", commit + "^{commit}", cwd=root):
+        return "can't tell if it is current"
+    for name in since(root, commit):
+        now = meaning(name, (root / name).read_bytes())
+        if now != drafts.get(name) and not (commit and now == meaning(name, git_bytes("show", f"{commit}:{name}", cwd=root))):
+            new.append(name)
+        if len(new) > 4:  # enough to say so, however large the project
+            break
+    return "LOOK AGAIN: a plan, and code was added since: " + ", ".join(new[:4]) + (" ..." if len(new) > 4 else "") if new else "a plan, and no code was added since"
+
+
 def sources(root, proof_text):
     """What a diagram rests on, kept so a later run can see what moved."""
     files, folders = set(), set()
@@ -244,7 +276,10 @@ def sources(root, proof_text):
         files.update(f)
         folders.update(d)
     beside = sorted({str(pathlib.PurePosixPath(f).parent) for f in files} - {"."})
-    return {"sources": sorted(files), "marks": {f: meaning(f, (root / f).read_bytes()) for f in sorted(files)}, "folders": sorted(folders), "beside": beside, "seen": listing(root, sorted(folders), beside)}
+    plan = {}
+    if not files and not folders and is_plan(proof_text):
+        plan = {"plan": {n: meaning(n, (root / n).read_bytes()) for n in since(root, git("rev-parse", "--verify", "--quiet", "HEAD", cwd=root))}}
+    return plan | {"sources": sorted(files), "marks": {f: meaning(f, (root / f).read_bytes()) for f in sorted(files)}, "folders": sorted(folders), "beside": beside, "seen": listing(root, sorted(folders), beside)}
 
 
 def outdated(root, diagram, proof_text=""):
@@ -252,6 +287,8 @@ def outdated(root, diagram, proof_text=""):
     if diagram.get("mode") == "change":
         return "a snapshot of one change"
     files, marks, commit = diagram.get("sources") or [], diagram.get("marks"), diagram.get("commit")
+    if not files and not diagram.get("folders") and is_plan(proof_text) and not any(cited(p, root)[0] or cited(p, root)[1] for p in read_proof(proof_text).values()):
+        return built(root, diagram)
     if marks is None:  # drawn by an older Cerebro: ask Git what the files looked like
         if not commit or not git("rev-parse", "--verify", "--quiet", commit + "^{commit}", cwd=root):
             return "can't tell if it is current"
