@@ -46,7 +46,7 @@ O={a:o for a,(c,o) in each(rows,lambda n,a: run("facts.py",*a))}
 o=O[()];ok("what it can't follow is named","NOT covered: 1 .scala files" in o,o);ok("packages nobody imports","left-pad  (web/package.json)" in o and "stripe  (" not in o and "tailwindcss  (" not in o,o)
 o=O[rows[1]];a,_,rest=o.partition("THROUGH THOSE");ok("who: directly","go/main.go" in a and "refund.go" in a and "charge_test.go" not in a,o);ok("who: tests","charge_test.go" in rest.partition("TESTS THAT REACH IT")[2],o);ok("who: the same name elsewhere","README.md" in rest,o);ok("who: says what it can't see","is no proof" in o,o)
 o=O[rows[2]];ok("who: tests through others","tests/run.test.ts  (through others)" in o,o)
-o=O[rows[3]];ok("who: a file that isn't code","no code file" in o and "Traceback" not in o,o);o=O[rows[4]];ok("who: no such file","STOP: there is no nope.ts" in o,o)
+o=O[rows[3]];ok("who: a file that isn't code","no code file" in o and "Traceback" not in o,o);o=O[rows[4]];ok("who: no such file","STOP: there is no file or folder nope.ts" in o,o)
 ok("a rule isn't called clean when imports are missing","CAN'T BE SURE: 1 imports in lost/src/ui were not found, such as @/nowhere/b" in O[rows[5]],O[rows[5]]);ok("a clean rule","CAN'T BE SURE" not in O[rows[6]] and "none found" in O[rows[6]],O[rows[6]])
 o=O[rows[8]];ok("who: a folder","(2 files)" in o and "go/main.go" in o and "  go/internal/billing/refund.go" not in o.partition("THROUGH")[0],o)
 c,o=run("facts.py","src/lib",cwd=P/"kit");ok("a folder given from where the user is","STOP" not in o and "kit/src/lib" in o,o)
