@@ -22,9 +22,10 @@ It lists who imports the file, who uses it through others, and the tests that re
 - A card for each direct user: what it takes from the thing, and what would happen to it. Red only when it would break and no test or type check would tell you.
 - Many users of one kind can share a card, such as "9 report pages". Its proof names each file, or the folder.
 - A table: place, what breaks, how you would notice, which test covers it.
-- "In this order": 2 to 5 numbered steps, dashed and `planned:`. Usually: add the new one beside the old, move the users, watch that nobody uses the old one, remove it.
+- Arrows from the thing to many cards: give each its own place with `d.route(thing, card, colour, at=(0, 80))`.
+- "In this order": 2 to 5 numbered steps, dashed and `planned:`. Usually: add the new one beside the old, move the users, watch that nobody uses the old one, remove it. The key then says so: `d.key(y, "Dashed: planned, not done yet")`.
 
-**Saving checks it.** Name the thing in a proof line of its own: `- The change => src/lib/price.ts:12`. A direct user that no proof line names stops the save. Is one of them really not touched? Say so: `- Not affected: src/a.ts => src/a.ts:3 takes only the type`.
+**Saving checks it.** Name the thing in a proof line of its own: `- The change => src/lib/price.ts:12`. A file that imports the thing and that no proof line names stops the save. For a table, name the line that creates it: files that name the table are listed for you to read. For a field, an address or a setting nothing is checked, so your own search counts. Is one of them really not touched? Say so: `- Not affected: src/a.ts => src/a.ts:3 takes only the type`.
 
 **Never write "safe to delete".** Write what you searched, where, and what you can't see.
 

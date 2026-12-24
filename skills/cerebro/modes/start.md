@@ -15,9 +15,10 @@ It lists the commands, ways in, settings, tables, jobs and outside addresses, ea
 **Look at:** rules files and README, the commands in the package file or Makefile, CI (it shows what really has to work), the example settings file, the entry points, what changed most in the last months.
 
 **Draw**
-- "Run it": the commands in order, from a fresh copy to a page or a passing test. Only commands that exist in a file. Say what each one needs first, such as a database or a key somebody has to give you. Did you run it? Say so with the day. If not, say "not tried". A command that no file defines stops the save.
+- "Run it": the commands in order, from a fresh copy to a page or a passing test. Only commands that exist in a file. Say what each one needs first, such as a database or a key somebody has to give you. Run them only after the user's yes. Then say so with the day. If not, say "not tried". An `npm run`, `make`, `just` or `task` command that no file defines stops the save. Check every other command yourself. A red card may name one that is missing, such as an old line in the README.
 - "Read in this order": 5 to 9 numbered stops, each a file with its line, what you learn there, and why it comes now. Follow one real request from start to end: that is easier to remember than a list of folders.
 - "Leave alone at first", in red: code where a small change hurts far away, with the reason from the code, such as payments, migrations or a file 40 others use.
+- Two rows for the stops when there are more than 5, so file names stay whole.
 - One first change that is safe and useful, dashed: small, covered by a test, easy to undo.
 - A table: word, what it means here, where it is in the code. 4 to 8 names a newcomer will get wrong.
 

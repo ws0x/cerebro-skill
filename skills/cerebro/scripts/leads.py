@@ -42,7 +42,7 @@ FIND = [(kind, ends, re.compile(rx, re.M | re.I if "(?i)" in rx else re.M)) for 
     ("in", facts.JS, r"""\.(command)\(\s*(['"`])([^'"`\n]+)\2"""),
     # jobs
     ("jobs", (".yml", ".yaml"), r"""^\s*-?\s*(cron)\s*:\s*(['"]?)([\d*/,\-? A-Za-z]+)"""),
-    ("jobs", (".json",), r"""(schedule|crons?)"\s*:\s*(")([^"\n]+)"""),
+    ("jobs", (".json",), r""""(schedule|crons?)"\s*:\s*(")([^"\n]+)"""),
     ("jobs", facts.JS + (".py", ".php", ".rb", ".sql", ".toml"), r"""\b(cron\.schedule|schedule\.scheduleJob|setInterval|crontab|cron_expression|crons|wp_schedule_event)\b\s*[(=]\s*\[?\s*(['"]?)([^'"\n)]{0,60})"""),
     ("jobs", (".rb", ".rake"), r"""^\s*(every)\s+()([\w.:'" ,=>]+?)\s+do\b"""),
     ("jobs", (".php",), r"""\$schedule->(\w+)\((['"]?)([^'"\n)]*)"""),
@@ -62,6 +62,7 @@ FIND = [(kind, ends, re.compile(rx, re.M | re.I if "(?i)" in rx else re.M)) for 
     ("settings", (".py",), r"""\b(os\.environ(?:\.get)?|os\.getenv|getenv|config|env(?:\.\w+)?)[(\[]\s*(['"])([A-Z][A-Z0-9_]+)"""),
     ("settings", (".php", ".go", ".rb", ".java", ".kt", ".cs", ".rs", ".c", ".cpp"), r"""\b(getenv|env|os\.Getenv|os\.LookupEnv|ENV|ENV\.fetch|System\.getenv|GetEnvironmentVariable|env::var|std::env::var)[(\[]\s*(['"])([A-Z][A-Z0-9_]+)"""),
 )]
+ROUTER = re.compile(r"\b(?!(?:app|router|server|route|api|fastify|hono)\b)(?!\w*[rR]outer\b)([A-Za-z_]\w*)\s*=\s*(?:await\s+)?(?:new\s+)?(?:\w+\.)?(?:Router|Hono|express|fastify|Fastify|Koa|Elysia)\(")
 HOST = re.compile(r"""\b((?:https?|wss?|amqps?|redis|mongodb(?:\+srv)?|postgres(?:ql)?|mysql)://)(?:[^\s'"`@/:]*:[^\s'"`@]*@|[^/\s'"`@]*@)?([A-Za-z0-9][\w-]*(?:\.[\w-]+)+)""")
 COMMON = re.compile(r"(^|\.)(w3\.org|example\.(com|org|net)|schema\.org|json-schema\.org|schemastore\.org|localhost|127\.0\.0\.1|0\.0\.0\.0|xmlns\.com|openxmlformats\.org|apache\.org|opensource\.org)$|\.(test|local|localhost|invalid)$")
 FILES = (  # frameworks where a file's place makes the address
@@ -142,7 +143,9 @@ def collect(project, scope=""):
         for r in rows:
             starts.append(starts[-1] + len(r) + 1)
         line = lambda pos: bisect.bisect_right(starts, pos)  # noqa: E731, B023
-        for kind, ends, rx in FIND:
+        named = {w for w in ROUTER.findall(text)} if n.endswith(facts.JS) else ()  # const checkout = Router()
+        own = [("in", facts.JS, re.compile(rf"""^(?=.*?\b(?:{'|'.join(map(re.escape, sorted(named)))})\.({VERB}|use)\(\s*(['"`]))[^'"`\n]*\2(/[^'"`\n]*)\2""", re.M))] if named else []
+        for kind, ends, rx in FIND + own:
             if not n.endswith(ends) or kind == "jobs" and n.endswith(".json") and "cron" not in text:
                 continue
             for m in rx.finditer(text):

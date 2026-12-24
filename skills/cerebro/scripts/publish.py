@@ -19,6 +19,7 @@ import re
 import shutil
 import sys
 import tempfile
+import time
 import urllib.parse
 
 sys.dont_write_bytecode = True
@@ -132,8 +133,38 @@ def forgotten(proof, root):
     return [f"{n} uses it, and no proof line names that file. Draw it, or write: - Not affected: {n} => {n}:LINE and why" for n in miss[:12]] + ([f"and {len(miss) - 12} more users. facts.py --who lists them"] if len(miss) > 12 else [])
 
 
+def by_name(proof, root):
+    """impact: files that name the table that is about to change, and that no proof line names. For the reader to judge: a word can mean something else."""
+    cited = s.cited(line := proof.get("the change", ""), root)[0]
+    project = facts.Project(root, links=False)
+    tables = {what.split(".")[-1] for what, n, at in leads.collect(project)["tables"] if n in cited and any(a <= at <= b for a, b in s.spans(line, n))}
+    if not tables:
+        return []
+    found = [s.cited(p, root)[:2] for t, p in proof.items()]
+    files, folders = {f for fs, _ in found for f in fs}, tuple(d for _, ds in found for d in ds) or ("\0",)
+    word = re.compile(r"\b(?:" + "|".join(map(re.escape, sorted(tables))) + r")\b")
+    return [n for n in project.names if n not in files and not n.startswith(folders) and n.endswith(leads.READ) and not s.secret(n) and not facts.TEST.search(n)
+            and (root / n).stat().st_size < 400_000 and word.search(facts.read(root / n))]
+
+
+def old_places(elements, proof, root):
+    """Places written on the picture, such as server.ts:9, that the proof gives another line."""
+    at = {}
+    for p in proof.values():
+        for f in s.cited(p, root)[0]:
+            at.setdefault(f.rpartition("/")[2], []).extend(s.spans(p, f))
+    out = []
+    for text in (e["text"] for e in elements if e["type"] == "text"):
+        for f, n in re.findall(r"([\w.-]+\.[A-Za-z]\w*):(\d+)", text):
+            if at.get(f) and not any(a <= int(n) <= b for a, b in at[f]):
+                out.append(f"{f}:{n}")
+    return list(dict.fromkeys(out))
+
+
 RUN = re.compile(r"\b(?:(?:npm|pnpm|yarn|bun) run|composer run(?:-script)?) ([\w@][\w:./@-]*)")  # can only be a command
-ALONE = re.compile(r"(?:^(?:\d+[.)])?|&&|[;$`])\s*(make|just|task|pnpm|yarn|composer) ([a-z][\w:-]*)(?=\s*(?:$|&&|[;`]))")  # a whole line of its own. "make sense" inside a sentence is English
+ALONE = re.compile(r"(?:^(?:\d+[.)])?|&&|[;$`])\s*(make|just|task|npm|pnpm|yarn|composer) ([a-z][\w:-]*)(?=\s*(?:$|&&|[;`]))")  # a whole line of its own. "make sense" inside a sentence is English
+FILE = re.compile(r"(?:^|&&|[;$`]|\d[.)])\s*(?:node|python3?|py|tsx|ts-node|bash|sh|php|ruby) ((?:[\w.-]+/)*[\w-]+\.(?:[cm]?[jt]s|py|sh|php|rb))\b")
+NPM = {"i", "ci", "run", "login", "version", "view", "ls", "pack", "prune", "rebuild", "uninstall", "cache", "config", "help", "stop", "restart", "t", "it"}
 OWN = {"install", "add", "create", "init", "exec", "test", "start", "ci", "update", "require", "dump-autoload", "dlx", "workspace", "global", "remove", "why", "audit", "outdated", "up", "link", "publish", "node", "dev"}
 
 
@@ -144,23 +175,26 @@ def no_command(elements, root):
     tools = {c.split()[0] for c, _, _ in leads.collect(project)["run"]}
     installed = {w for n in project.names if n.endswith("package.json") and isinstance(p := facts.loose_json(root / n), dict) for k in ("dependencies", "devDependencies") for d in (p.get(k) if isinstance(p.get(k), dict) else ()) for w in (d, d.rpartition("/")[2])}
     wrong, ask = set(), set()
-    for text in (" ".join(e["text"].split()) for e in elements if e["type"] == "text"):
+    for text in (" ".join(e["text"].split()) for e in elements if e["type"] == "text" and e["strokeColor"] != RED):  # a red card may say that a command is not there
+        ask |= {m.group(1) for m in FILE.finditer(text) if not any(n == m.group(1) or n.endswith("/" + m.group(1)) for n in project.names)}
         for m in RUN.finditer(text):
             name = m.group(1).rstrip(".:/")
             if name not in there and not ("/" in name or "." in name) or ("/" in name or "." in name) and name not in there and not (root / name).is_file():
                 wrong.add(m.group().rstrip(".:"))
         for m in ALONE.finditer(text):
             tool, name = m.groups()
-            if name in there or tool in ("pnpm", "yarn", "composer") and name in OWN | installed or tool in ("just", "task") and tool not in tools:
+            if tool == "npm" and name in OWN | NPM:
                 continue
-            (ask if tool in ("pnpm", "yarn", "composer") else wrong).add(f"{tool} {name}")
+            if tool != "npm" and name in there or tool in ("pnpm", "yarn", "composer") and name in OWN | installed or tool in ("just", "task") and tool not in tools:
+                continue
+            (ask if tool in ("npm", "pnpm", "yarn", "composer") else wrong).add(f"{tool} {name}")
     return [f"the picture says '{w}', and no file of this project defines {w.split()[-1]}" for w in sorted(wrong)], sorted(ask)
 
 
-GREEN = kit.C["green"][0]
+GREEN, RED = kit.C["green"][0], kit.C["red"][2]
 # where a test begins, and what switches it off (read with the words in quotes taken out)
 BEGIN = re.compile(r"""^\s*(?:(?:x|f)?(?:it|test|describe|context|scenario)\b(?!\.(?:setTimeout|slow|info|step|use|extend|before|after|expect|configure)|\.(?:skip|fixme|fail)\(\s*[^\s'"`])[\w.]*\s*(?:\(|['"`])|(?:async\s+)?def\s+test|func\s+(?:\([^)]*\)\s*)?Test|func\s+test|(?:public\s+)?function\s+(?:test|it_)|@(?:Parameterized|Repeated)?Test\b|\[(?:Fact|Theory|Test|TestMethod|TestCase)|\#\[(?:[\w\\]+(?:::|\\))?[Tt]est\b|testWidgets?\(|TEST(?:_F|_P)?\(|class\s+\w*Test)""")
-OFF = re.compile(r"""^\s*(?:(?:x(?:it|test|describe|context)|(?:it|test|describe|context|suite)(?:\.\w+)*\.(?:skip|todo|fixme|failing)(?:\.\w+)*\s*(?=\(\s*(?:""|\)|\[|$)|""|`))|(?:(?:return|throw|try|await)\s+)*(?:(?:t|b|this|self|pytest|\$this|self::|XCT)?(?:\.|->)?(?:skip|pending|Skip|Skipf|SkipNow|skipTest|markTestSkipped|markTestIncomplete)|GTEST_SKIP)\s*(?:\(|""|$)|@(?:pytest\.)?mark\.(?:skip|xfail)\b|@(?:unittest\.)?(?:skip\b|expectedFailure)|@(?:Disabled|Ignore)\b|\#\[ignore)|\[Ignore|\bSkip\s*=\s*""|\b(?:skip|pending):\s*(?:true|"")""")
+OFF = re.compile(r"""^\s*(?:(?:x(?:it|test|describe|context)|(?:it|test|describe|context|suite)(?:\.\w+)*\.(?:skip|todo|fixme|failing)(?:\.\w+)*\s*(?=\(\s*(?:""|\)|\[|$|true\b)|\(.*(?:=>|\bfunction\b)|""|`))|(?:(?:return|throw|try|await)\s+)*(?:(?:t|b|this|self|pytest|\$this|self::|XCT)?(?:\.|->)?(?:skip|pending|Skip|Skipf|SkipNow|skipTest|markTestSkipped|markTestIncomplete)|GTEST_SKIP)\s*(?:\(|""|$)|@(?:pytest\.)?mark\.(?:skip|xfail)\b|@(?:unittest\.)?(?:skip\b|expectedFailure)|@(?:Disabled|Ignore)\b|\#\[ignore)|\[Ignore|\bSkip\s*=\s*""|\b(?:skip|pending):\s*(?:true|"")""")
 STRING = re.compile(r"""\"(?:[^"\\\n]|\\.)*"|'(?:[^'\\\n]|\\.)*'|`(?:[^`\\\n]|\\.)*`""")
 deep = lambda r: len(r) - len(r.lstrip())  # noqa: E731
 
@@ -221,13 +255,21 @@ def test_around(rows, a):
 CI = re.compile(r"(^|/)(\.github/workflows/.*\.ya?ml|\.gitlab-ci\.yml|azure-pipelines.*\.yml|bitbucket-pipelines\.yml|\.circleci/config\.yml|Jenkinsfile|\.travis\.yml|cloudbuild\.ya?ml|buildkite/.*\.yml|\.woodpecker.*\.yml)$")
 
 
+CHECKS = re.compile(r"(?i)assert|expect|should|verify|check|equal|raises|throws|snapshot|\bt\.(?:error|fatal|fail|is|true|deep)|\bmust|match|contain|[!=]=")
+
+
+def green(elements):
+    """Titles of the solid green cards."""
+    boxes = s.boxes(elements)
+    return [s.title(e) for e in elements if e["type"] == "text" and e["fontSize"] == 18 for g in e["groupIds"] if g in boxes and boxes[g]["strokeColor"] == GREEN and boxes[g]["strokeStyle"] == "solid"]
+
+
 def not_protected(elements, proof, root):
     """tests: green cards without a line inside a test that really runs."""
-    boxes, out = s.boxes(elements), []
-    green = [s.title(e) for e in elements if e["type"] == "text" and e["fontSize"] == 18 for g in e["groupIds"] if g in boxes and boxes[g]["strokeColor"] == GREEN and boxes[g]["strokeStyle"] == "solid"]
-    if green and not any(CI.search(n) for n in s.git("-c", "core.quotepath=false", "ls-files", "--cached", "--others", "--exclude-standard", cwd=root).splitlines()):
+    out, titles = [], green(elements)
+    if titles and not any(CI.search(n) for n in s.git("-c", "core.quotepath=false", "ls-files", "--cached", "--others", "--exclude-standard", cwd=root).splitlines()):
         return ["green means that CI runs the test, and this project has no CI file. Draw those cards yellow, and say they run only by hand"]
-    for title in green:
+    for title in titles:
         line, good, why = proof.get(title, ""), False, "names no line of a test"
         for path in s.cited(line, root)[0]:
             rows = s.rows((root / path).read_bytes())
@@ -391,6 +433,12 @@ def main():
     whole = json.loads(drawing.read_text(encoding="utf-8")) | {"elements": elements}
     whole["files"] = {e["fileId"]: extra_files[e["fileId"]] for e in elements if e.get("fileId") in extra_files}
     drawing.write_text(json.dumps(whole, ensure_ascii=False, indent=1), encoding="utf-8")
+    if a.mode == "impact" and (names_it := by_name(proof, root)):
+        print(f"LOOK: {len(names_it)} more file{'s' * (len(names_it) != 1)} name the table, and no proof line does: {', '.join(names_it[:12])}{' ...' if len(names_it) > 12 else ''}. Does it break there? Draw it, or write a 'Not affected' line.")
+    if late := old_places(elements, proof, root):
+        print(f"LOOK: the picture says {', '.join(late[:8])}, and the proof gives those files other lines. Correct the picture.")
+    if a.mode == "tests" and (soft := [t for t in green(elements) if not any(CHECKS.search(" ".join(s.rows((root / f).read_bytes())[x - 1:y])) for f in s.cited(proof.get(t, ""), root)[0] for x, y in s.spans(proof[t], f))]):
+        print(f"LOOK: these green cards name a line that seems to compare nothing: {', '.join(soft[:8])}. Name the line that would fail.")
     if kept_edits:
         if shown := s.private("\n".join(e["text"] for e in elements if e["type"] == "text"), names, a.allow):
             sys.exit("NOT SAVED: what the user wrote by hand shows something private. Ask them:\n" + "\n".join(f"- {x}" for x in shown))
@@ -413,7 +461,7 @@ def main():
     s.write(baseline.with_name(f"{label}.lines.json"), json.dumps(s.quotes(root, proof_text), ensure_ascii=False))
     commit = s.git("rev-parse", "HEAD", cwd=root)
     rests = s.sources(root, proof_text, a.mode)
-    note["diagrams"][a.number] = {"name": a.purpose, "mode": a.mode, "date": f"{now:%Y-%m-%d}", "commit": commit, "saves": (recorded or {}).get("saves", 0) + 1} | rests
+    note["diagrams"][a.number] = {"name": a.purpose, "mode": a.mode, "date": f"{now:%Y-%m-%d}", "commit": commit, "saved": time.time_ns()} | rests
     if a.allow:
         note["diagrams"][a.number]["allow"] = a.allow
     note["repo"] = note.get("repo") or repo

@@ -32,7 +32,7 @@ d.save("ABC-05.excalidraw")
 
 blue = people and clients, purple = logic, green = data and files, orange = outside services, yellow = decisions and deployment, red = errors and risks, grey = notes. In a journey, green may also mean "it is good again".
 
-`audit` and `security` judge, so their colours do too: red = fix now, orange = plan it, grey = small or a neutral part, green = solid. End those with `d.key(y, judge=True)`.
+`audit` and `security` judge, so their colours do too: red = fix now, orange = plan it, grey = small or a neutral part, green = solid. End those with `d.key(y, judge=True)`. `tests` and `incident` judge in their own words: `d.key(y, means={"green": "Protected", "yellow": "Only partly", "red": "Nobody would notice"})`.
 
 ## Words
 
@@ -45,5 +45,5 @@ blue = people and clients, purple = logic, green = data and files, orange = outs
 - Read from top to bottom and left to right. Number the steps of a journey.
 - Label an arrow only when its meaning isn't obvious. Between two cards in a row there is room for one short word. Arrows never cross a card, a text or each other.
 - Keep at least 28 px between zones. When it gets crowded, cut content before shrinking space.
-- An arrow entering a zone from above can hit its title. Move the title with `d.zone(..., off=300)`.
+- An arrow entering a zone from above can hit its title. Move the title with `d.zone(..., off=300)`: `zrow` can't do that, so draw the zone and the row yourself.
 - Tables are straight and plain, never hand-drawn.

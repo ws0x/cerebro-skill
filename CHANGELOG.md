@@ -5,8 +5,8 @@
 Thirty improvements after a full look at every mode and script, and a stricter `blueprint`.
 
 **Five new modes**
-- `impact`: what breaks if you change or remove this, and in which order is it safe? A file that uses the thing and that nobody names stops the save
-- `start`: for a new developer, or someone who takes a project over. A command that no file defines stops the save
+- `impact`: what breaks if you change or remove this, and in which order is it safe? A file that imports the thing and that nobody names stops the save. Files that name a table are listed
+- `start`: for a new developer, or someone who takes a project over. An `npm run`, `make`, `just` or `task` command that no file defines stops the save
 - `product`: what people can do today, and what is only half there. It names the pages and commands you left out
 - `tests`: which promises the tests protect. Green needs a line inside a test that is switched on, and a CI file
 - `incident`: what went wrong, why nothing stopped it, and what will next time
@@ -43,14 +43,14 @@ Diagrams made with 1.1.0 keep working. Their lines get fingerprints at the next 
 
 After testing it with plans that should have failed.
 
-- **Nothing you said gets lost.** Answers that no card names are listed, and no task list is written until each one is in the plan
+- **Nothing you said gets lost.** Answers that no card names are listed, and no task list is written until each one is in the plan, or left out with a reason
 - **The story doesn't end when everything went well.** Each record says what makes it, and how a mistake is corrected or the thing called off
 - **The order must work.** A step can't use something that only a later step makes, and a promise is proved before real people rely on it
 - **Better checks.** A check that only repeats the feature, or that only the builder can see, is refused. So is a success nobody can count
 - **Three more questions before you agree:** why isn't what exists enough, who looks after it and what does it cost, and after which step do real people use it?
 - **It plays the idea back** in a few lines before it draws
 - The task list starts with how it is today and with the assumptions, tests that lost data can be brought back, and says how to use it
-- `blueprint.py tasks NEW.md OLD.md`: when the plan changes, a finished task stays ticked only while its screens, records and the way it is built stay the same. The others say "done before" and why, and built work that was dropped becomes a task to take out
+- `blueprint.py tasks NEW.md OLD.md`: when the plan changes, a finished task stays ticked only while its own words, its screens, its records and the way it is built stay the same. The others say "done before" and why, and built work that was dropped becomes a task to take out
 - **A yes counts for the plan it was given to.** After a change, a newer answer must say yes. "No changes, go ahead" now counts as a yes, and "Show me again first" doesn't
 - "Call it voice group everywhere, not voice" is followed up in every drawing, and a card that misses one of its features is named
 - What makes a record or corrects it becomes a task when no feature does it

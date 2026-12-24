@@ -20,8 +20,8 @@ Match what the person will do with the answer. When two fit, draw the first and 
 | Is it safe to let customers in? | `security` | `audit` keeps security general |
 | May we delete this folder? | `impact` | `structure` shows all folders |
 | How should we split this folder? | `structure`, today and target | `design` is for behaviour, not folders |
-| Do we have enough tests? | `tests` | `audit` names it, without the map |
-| Should we rewrite it, buy one or keep it? | `design` | `audit` alone doesn't choose. Is there none yet? Read for the weak points first |
+| Do we have enough tests? | `tests` | `audit` may say that tests are missing, but not which promises are open |
+| Should we rewrite it, buy one or keep it? | `design` | `audit` finds weak points but doesn't choose. No audit yet? Look for the weak points first |
 | Should we move to another host or database? | `design` | `operations` shows today only |
 | Why does this report show the wrong total? | `data`, where a number comes from | one wrong line is a bug: just find it |
 | Why is the bill so high? | `performance`, what it costs | |
@@ -33,7 +33,7 @@ Match what the person will do with the answer. When two fit, draw the first and 
 |---|---|---|
 | Owner without a technical background | `product`, `business` | what works, what is half done, no file names on the cards |
 | Someone buying or taking over the company's software | `product`, `audit`, `start` with the accounts table | what nobody has access to |
-| New developer, first week | `start`, then `architecture` | the order to read |
+| New developer, first week | `architecture`, then `start` | the order to read |
 | Freelancer handing over to a client | `start`, `operations` | accounts, costs, what runs out |
 | Team lead before a big change | `impact`, `design` | the safe order |
 | Reviewer of a large pull request | `change` | what moved, what it reaches |

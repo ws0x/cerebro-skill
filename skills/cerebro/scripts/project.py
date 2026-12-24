@@ -10,6 +10,7 @@ python -I project.py rename "New Name"                 changes the name here and
 """
 import os
 import pathlib
+import re
 import sys
 import tempfile
 import time
@@ -163,8 +164,11 @@ elif sys.argv[1:2] == ["right"]:
     lined = {f for f, _, _ in (x for places in went.values() for x in places)} - whole
     changed = [f"'{t}' ({f}:{a})" for t, places in went.items() for f, (a, _), to in places if not to]
     changed += [f for f, m in (d.get("marks") or {}).items() if f not in lined and s.meaning(f, (root / f).read_bytes()) != m]
+    state = s.outdated(root, d, text)
+    if fresh := re.findall(r"(?:new (?:in a folder it shows|beside them)|gone from a folder it shows): [^;]+", state):
+        changed += fresh
     if changed and "--read-again" not in sys.argv:
-        sys.exit("STOP: what it cites says something else now: " + ", ".join(changed[:10]) + ". Read that. Is a card wrong? Draw it again. Is everything still right? Add --read-again")
+        sys.exit("STOP: what it shows has changed: " + ", ".join(changed[:10]) + ". Read that. Is a card wrong, or one missing? Draw it again. Is everything still right? Add --read-again")
     for t, places in went.items():
         for f, (a, b), to in places:
             if not to:

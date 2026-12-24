@@ -40,6 +40,8 @@ def refuse(tree):
         line = f"line {getattr(n, 'lineno', '?')}: "
         if isinstance(n, ast.Import) and any(a.name != "math" for a in n.names) or isinstance(n, ast.ImportFrom) and (n.module not in ("kit", "math") or n.level):
             return line + "it may import only kit and math. No sys.path line is needed"
+        if isinstance(n, ast.Match):
+            return line + "use if instead of match"  # a pattern can reach a hidden name without writing it as one
         if isinstance(n, ast.Attribute) and INSIDE.match(n.attr) or isinstance(n, ast.Name) and n.id.startswith("__"):
             return line + "names like that are not for drawing"
         if isinstance(n, ast.Attribute) and n.attr in ("format", "format_map") and not (isinstance(n.value, ast.Constant) and plain(n.value.value)):

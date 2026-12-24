@@ -628,7 +628,7 @@ def unused(project):
         if not isinstance(wanted, dict):
             continue
         if texts is None:
-            texts = {m: read(project.root / m) for m in project.names if m.endswith(JS + (".json", ".css", ".scss", ".html", ".mdx", ".yml", ".yaml", ".prisma")) and not m.endswith(("package.json", "package-lock.json")) and (project.root / m).stat().st_size < 400_000}
+            texts = {m: read(project.root / m) for m in project.names if not s.secret(m) and m.endswith(JS + (".json", ".css", ".scss", ".html", ".mdx", ".yml", ".yaml", ".prisma")) and not m.endswith(("package.json", "package-lock.json")) and (project.root / m).stat().st_size < 400_000}
         said = "\n".join(t for m, t in texts.items() if not folder or m.startswith(folder + "/")) + json.dumps(about.get("scripts") or {})
         out += [f"{p}" + (f"  ({n})" if folder else "") for p in sorted(wanted) if not p.startswith("@types/") and not re.search(re.escape(p) + r"(?![\w-])", said)
                 and p not in ("react", "react-dom", "next", "typescript")]
@@ -642,7 +642,7 @@ def inside(root, path):
         c = pathlib.Path(os.path.normpath(c))
         if c.exists() and c.is_relative_to(root):
             return "" if c == root else c.relative_to(root).as_posix()
-    sys.exit(f"STOP: there is no {path} in this project.")
+    sys.exit(f"STOP: there is no file or folder {path} in this project. Is it a table, a setting or an address? Search its name in the whole project instead.")
 
 
 def main():

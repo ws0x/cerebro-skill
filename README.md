@@ -86,7 +86,7 @@ Copy the folder `cerebro-skill/skills/cerebro` into `.claude/skills` in your hom
 | An AI app | Claude Code, Codex or Antigravity, in a recent version |
 | Python | 3.11 or newer |
 | Git | To know which drawings are out of date |
-| Edge, Chrome or Chromium | For the preview that is checked before saving. Without one, drawings are still made |
+| Edge, Chrome or Chromium | For the preview, the pictures and the web page in `_Share`. Without one, you still get the drawings |
 | Node.js | Only for the install command |
 
 The scripts are tested on Windows, macOS and Ubuntu. Real projects have been drawn on Windows only so far.
@@ -211,7 +211,7 @@ Findings are remembered. A weak point you accepted isn't raised again as new.
 
 | Say | You get |
 |---|---|
-| *What breaks if I remove this table?* | `impact`: everything that uses it, and the safe order. Forgetting a file that uses it stops the save |
+| *What breaks if I remove this table?* | `impact`: everything that uses it, and the safe order. A file that imports it and is forgotten stops the save |
 | *Should we add a queue?* | `design`: options side by side with rough numbers, one suggestion, and what would change it |
 | *What does this pull request change?* | `change`: one picture with new, changed and removed parts |
 | `/cerebro refresh` | Only the drawings your code has outgrown |
@@ -227,7 +227,7 @@ Cerebro plans and checks. Building is your job, or your AI's. This is how they t
 | **1. Plan** | `/cerebro blueprint: your idea` | Up to six drawings and one checked plan | You agree with the plan |
 | **2. Hand over** | *Write the task list* | A numbered list in your project | The first task is clear |
 | **3. Build** | *Build step 1 of the task list* | Something a person can use | Its checks pass. Plan changed? Ask for a new list: finished tasks stay ticked, and what the change touches is marked to check again |
-| **4. Compare** | `/cerebro refresh` | Planned boxes turn solid when their code exists | You know what was built differently |
+| **4. Compare** | `/cerebro refresh` | Each planned box compared with the code: built, built differently, or not yet | You know what was built differently |
 | **5. Look inside** | `/cerebro architecture lifecycle` | Drawings of the real thing, with proof | They match what you meant |
 | **6. Harden** | `/cerebro audit security` | Weak points, worst first | The "fix now" list is empty |
 | **7. Grow** | `/cerebro design: your next question` | A saved decision with checks | Go back to 3 |
@@ -291,7 +291,7 @@ You don't have to remember them. Plain words are enough, and a small question ge
 |---|---|
 | `/cerebro` | Suggestions for this project, then your pick |
 | `/cerebro security performance` | Several drawings at once |
-| `/cerebro all` | Every "understand" mode with something real to show |
+| `/cerebro all` | Every "understand" mode with something real to show, except `change` and `impact` |
 | `/cerebro list` | Your drawings, and which may be out of date |
 | `/cerebro refresh` | Only the drawings your code has outgrown |
 | *Bring back the last version of ABC-05* | The drawing, its proof and its notes, as before the last save |
@@ -300,7 +300,7 @@ You don't have to remember them. Plain words are enough, and a small question ge
 
 ## Why you can trust a box
 
-**Solid is proven. Dashed is not certain:** missing, planned, suggested or not confirmed.
+**Solid is proven. Dashed is not certain:** missing, planned, suggested or not confirmed. In a `blueprint` nothing is built yet, so solid means you said it or agreed to it.
 
 <details>
 <summary><b>How it stays honest</b></summary>
@@ -309,7 +309,6 @@ You don't have to remember them. Plain words are enough, and a small question ge
 - **Proof for every card and arrow.** A small file beside your diagrams says which file, or which dated check, each one came from. A missing file, a line that doesn't exist or a vague reason stops the save.
 - **Changed lines are noticed.** Every cited line has a fingerprint. When the code moves, the proof follows. When the line says something else, the card has to be read again.
 - **The right copy.** Before drawing, it compares your folder with the server and warns you when it is behind or was replaced by another project.
-- **Dashed means not certain.** Missing, planned or unconfirmed parts are never drawn as solid.
 - **Checked twice.** A script looks for crossing arrows and text that doesn't fit. Then Claude looks at the picture.
 - **Updates stay small.** The script behind each drawing is kept, so an update changes only what is no longer true. Changed comments and blank lines don't count as changes in most languages.
 - **Your edits are safe.** What you moved, wrote or recoloured by hand is carried into the next version. When an edit no longer fits, Cerebro asks. Old versions go to `_Archive`, and the last one comes back when you ask.
@@ -320,11 +319,11 @@ You don't have to remember them. Plain words are enough, and a small question ge
 <summary><b>What it never does</b></summary>
 <br>
 
-- Change your project, its hosting or its accounts
+- Change your code, your hosting or your accounts. It adds a task list or a decision record to your project only after your yes
 - Open files that hold passwords or keys
 - Attack or load-test a live system
 - Upload or post anything, unless you ask for a pull request comment and approve it
-- Save or export a diagram with an email address, phone number, licence key, password or token it recognises, or the full name of someone in the project's Git history. It can't recognise other people's names
+- Save or export a diagram with a key or token it recognises. An email address, a phone number or the full name of someone in the project's Git history needs your yes first. It can't recognise other people's names
 </details>
 
 **It can still be wrong.** The scripts see that a file or an answer exists, not that it proves the box. Claude judges that. For a decision that matters, open the proof and check it. The `blueprint` mode is new: it has been tried with made-up owners, not yet with a real one.
@@ -333,7 +332,7 @@ You don't have to remember them. Plain words are enough, and a small question ge
 <summary><b>Which projects it knows best</b></summary>
 <br>
 
-It draws any project, because your AI reads the code. A script also counts and follows imports by itself in JavaScript, TypeScript, Python, PHP, Kotlin, Java, Go, C#, Rust, Dart, Ruby, Swift, C and C++. For other languages it says so, and your AI reads by hand. [50 requests and the mode that fits](skills/cerebro/reference/scenarios.md) also cover apps, shops, libraries, devices, games, no-code tools and AI agents.
+It draws any project, because your AI reads the code. A script also counts and follows imports by itself in JavaScript, TypeScript, Python, PHP, Kotlin, Java, Go, C#, Rust, Dart, Ruby, Swift, C and C++. For other languages it says so, and your AI reads by hand. See [50 requests and the mode that fits](skills/cerebro/reference/scenarios.md). They cover apps, shops, libraries, devices, games, no-code tools and AI agents.
 </details>
 
 ## Names you can find again
@@ -375,13 +374,6 @@ No. It gives whoever builds it a list where every task has a check. Ask your AI 
 <br>
 
 Cerebro uploads nothing by itself. Your AI app reads your code as it always does, under its own terms.
-</details>
-
-<details>
-<summary><b>How do I share a drawing with someone without Excalidraw?</b></summary>
-<br>
-
-Send the web page from `_Share`. It holds every drawing of the project and works offline.
 </details>
 
 <details>

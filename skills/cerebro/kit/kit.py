@@ -277,10 +277,10 @@ def _table(d,x,y,cols,rows,title=None,rh=32):
         if o["type"]=="text" and o["fontSize"]==14: o["fontFamily"]=6
     return Y
 JUDGE=[("red","Fix now"),("orange","Plan it"),("grey","Small, or just a part"),("green","Solid")]
-def _key(d,y,dashed="Dashed: missing, switched off or not confirmed",judge=False):
-    """The colour legend. One colour, one meaning, in every project diagram. judge=True: the meaning in audit and security."""
+def _key(d,y,dashed="Dashed: missing, switched off or not confirmed",judge=False,means=None):
+    """The colour legend. One colour, one meaning, in every project diagram. judge=True: the meaning in audit and security. means={"green":"..."}: only these colours, in your words."""
     x=0
-    for c,t in JUDGE if judge else [("blue","People and clients"),("purple","Logic"),("green","Data and files"),("orange","Outside service"),("yellow","Decision or deployment"),("red","Error or risk"),("grey","Note")]:
+    for c,t in means.items() if means else JUDGE if judge else [("blue","People and clients"),("purple","Logic"),("green","Data and files"),("orange","Outside service"),("yellow","Decision or deployment"),("red","Error or risk"),("grey","Note")]:
         d.rect(x,y,30,20,C[c][0],C[c][1]);d.text(x+38,y,t,15,"#757575");x+=38+tw(t,15)+26
     d.rect(x,y,30,20,C["grey"][0],"#ffffff",strokeStyle="dashed");d.text(x+38,y,dashed,15,"#757575")
 def _down(d,a,b,col,ygap,xl=-28,dash=False):
