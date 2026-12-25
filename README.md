@@ -88,6 +88,7 @@ Copy the folder `cerebro-skill/skills/cerebro` into `.claude/skills` in your hom
 | Git | To know which drawings are out of date |
 | Edge, Chrome or Chromium | For the preview, the pictures and the web page in `_Share`. Without one, you still get the drawings |
 | Node.js | Only for the install command |
+| A connection to Linear | Only if you want `tickets` to create them there. You set it up in your AI app, and Cerebro never sees a key |
 
 The scripts are tested on Windows, macOS and Ubuntu. Real projects have been drawn on Windows only so far.
 </details>
@@ -305,6 +306,8 @@ You don't have to remember them. Plain words are enough, and a small question ge
 | `/cerebro all` | Every "understand" mode with something real to show, except `change` and `impact` |
 | `/cerebro list` | Your drawings, and which may be out of date |
 | `/cerebro refresh` | Only the drawings your code has outgrown |
+| `/cerebro tickets` | What has no ticket yet, then small tickets for your yes |
+| *Which tickets are really done?* | Your tickets next to the commits and the proof |
 | *Bring back the last version of ABC-05* | The drawing, its proof and its notes, as before the last save |
 | *Put this diagram on pull request 41* | A comment with the picture and its proof. You see it first and say yes |
 </details>
@@ -381,10 +384,17 @@ No. It gives whoever builds it a list where every task has a check. Ask your AI 
 </details>
 
 <details>
+<summary><b>Does it work with Jira, GitHub Issues or another tool?</b></summary>
+<br>
+
+Linear is the one it was made for and tried with. For any other tool, ask for the tickets as text and paste them in. The `tickets` mode is new: it has made real tickets in one project so far.
+</details>
+
+<details>
 <summary><b>Is my code sent somewhere?</b></summary>
 <br>
 
-Cerebro uploads nothing by itself. Your AI app reads your code as it always does, under its own terms.
+Cerebro uploads nothing by itself. Your AI app reads your code as it always does, under its own terms. A ticket holds its text and links to lines on GitHub, never the code itself, and only after your yes.
 </details>
 
 <details>
