@@ -2,7 +2,7 @@
 
 ## Not released yet
 
-Thirty improvements after a full look at every mode and script, and a stricter `blueprint`.
+Thirty improvements after a full look at every mode and script.
 
 **Five new modes**
 - `impact`: what breaks if you change or remove this, and in which order is it safe? A file that imports the thing and that nobody names stops the save. Files that name a table are listed
@@ -42,28 +42,35 @@ Thirty improvements after a full look at every mode and script, and a stricter `
 - A drawing script can't reach files, settings or other programs, and an endless one is stopped
 - A drawing that is open in another program is left as it was, with a message
 
-Diagrams made with 1.1.0 keep working. Their lines get fingerprints at the next save. A computer that still has 1.1.0 can use the same diagrams folder.
+Diagrams made with 1.1.0 or 1.2.0 keep working. Their lines get fingerprints at the next save. A computer that still has one of those can use the same diagrams folder.
 A text such as an address that you once allowed on a picture is asked about once more. Your answer is kept: `share.py --allow "exact text"`.
 
-### A stricter `blueprint`
+## 1.2.0 (25 December 2026)
 
-After testing it with plans that should have failed.
+A stricter `blueprint`, after testing it with plans that should have failed and with a new made-up owner.
 
-- **Nothing you said gets lost.** Answers that no card names are listed, and no task list is written until each one is in the plan, or left out with a reason
-- **The story doesn't end when everything went well.** Each record says what makes it, and how a mistake is corrected or the thing called off
+**Before you agree**
+- Shorter questions: each asks one thing. It plays your idea back in a few lines before it draws
+- Three more questions: why isn't what exists enough, who looks after it and what does it cost, and after which step do real people use it?
+- **Nothing you said gets lost.** Answers that no card names are listed, and no task list is written until each one is in the plan or left out with a reason
+
+**The plan is checked harder**
+- **The story doesn't end when everything went well.** Each record says what makes it, and how a mistake is corrected or the thing called off. When no feature does that, it becomes a task
 - **The order must work.** A step can't use something that only a later step makes, and a promise is proved before real people rely on it
-- **Better checks.** A check that only repeats the feature, or that only the builder can see, is refused. So is a success nobody can count
-- **Three more questions before you agree:** why isn't what exists enough, who looks after it and what does it cost, and after which step do real people use it?
-- **It plays the idea back** in a few lines before it draws
-- The task list starts with how it is today and with the assumptions, tests that lost data can be brought back, and says how to use it
-- `blueprint.py tasks NEW.md OLD.md`: when the plan changes, a finished task stays ticked only while its own words, its screens, its records and the way it is built stay the same. The others say "done before" and why, and built work that was dropped becomes a task to take out
-- **A yes counts for the plan it was given to.** After a change, a newer answer must say yes. "No changes, go ahead" now counts as a yes, and "Show me again first" doesn't
+- **Better checks.** A check that only repeats the feature, is only an opinion, or that only the builder can see, is refused. So is a success nobody can count
 - "Call it voice group everywhere, not voice" is followed up in every drawing, and a card that misses one of its features is named
-- What makes a record or corrects it becomes a task when no feature does it
-- Shorter questions: each asks one thing
+
+**When the plan changes**
+- **A yes counts for the plan it was given to.** After a change, a newer answer must say yes. "No changes, go ahead" now counts as a yes, and "Show me again first" doesn't
+- `blueprint.py tasks NEW.md OLD.md`: a finished task stays ticked only while its screens, records and the way it is built stay the same. The others say "done before" and why, and built work that was dropped becomes a task to take out
+
+**Also better**
+- The task list starts with how it is today and with the assumptions, tests that lost data can be brought back, and says how to use it
 - The school example has what it lacked: what happens when the day changes, and who looks after the tool
 
-A plan agreed with 1.1.0 needs the new answers before it becomes a task list. The script names them. The task list also needs at least one drawing now.
+**If you already have a plan from 1.1.0:** it needs the new answers before it becomes a task list. The script names them. The task list also needs at least one drawing now.
+
+`blueprint` has still been tried only with made-up owners, not yet with a real one. Tell us what goes wrong.
 
 ## 1.1.0 (24 December 2026)
 

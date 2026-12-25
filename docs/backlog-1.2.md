@@ -1,4 +1,4 @@
-# Backlog for 1.2: 30 items in 10 batches
+# Backlog after 1.1: 30 items in 10 batches
 
 From an audit on 24 December 2026 by four reviewers with different jobs: a bug hunter, a scenario analyst with 40 real requests, a drawing critic who used every helper, and a first-time user who followed the skill on a small shop with traps in it.
 

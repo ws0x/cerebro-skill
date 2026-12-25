@@ -12,6 +12,7 @@ import secrets
 import subprocess
 import sys
 import time
+import unicodedata
 
 for stream in (sys.stdout, sys.stderr):
     stream.reconfigure(encoding="utf-8", errors="replace")
@@ -305,6 +306,19 @@ def bare(word):
     return word.rstrip(".:")
 
 
+def spelled(path, root):
+    """The path as its folders list it. Windows and macOS open SRC/x.ts for src/x.ts, a server doesn't."""
+    plain, out, here = lambda n: unicodedata.normalize("NFC", n), [], root  # noqa: E731
+    for part in path.strip("/").split("/"):
+        with contextlib.suppress(OSError):
+            names = os.listdir(here)
+            if plain(part) not in map(plain, names):  # macOS can keep an accent as a letter of its own
+                part = next((n for n in names if plain(n).lower() == plain(part).lower()), part)
+        out.append(part)
+        here = here / part
+    return "/".join(out)
+
+
 def cited(text, root):
     """The files, folders and mistakes in a proof line. A path that is not there, an empty line or one past the end is a mistake."""
     files, folders, wrong = [], [], []
@@ -322,9 +336,8 @@ def cited(text, root):
         except (OSError, ValueError):  # no system has a name this long, so it is a text
             continue
         if is_file and (inside or re.search(r"[.A-Z]", path)):
-            real = here.resolve().as_posix()
-            if real.lower().endswith("/" + path.lower()) and not real.endswith("/" + path):  # Windows doesn't care, a server does
-                wrong.append(f"{path} is written {real[-len(path):]}")
+            if (real := spelled(path, root)) != path.strip("/"):
+                wrong.append(f"{path} is written {real}")
                 continue
             if path in files:
                 continue

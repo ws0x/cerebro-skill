@@ -21,7 +21,7 @@ CASES={ # file: (text, [(kind, what, line)])
 "py/h.py":("u='https://user.name:p/w@files.shop.io/x'\nv='https://unpkg.com/react@18.2.0/x.js'\n@app.get('/hook/sk_live_aB3dE5fG7haB3d')\n",[("out","files.shop.io",1),("out","unpkg.com",2),("in","get (holds a key, not shown)",3)]),
 "justfile":("set shell := [\"sh\"]\nserve port='8000':\n  x\nalias s := serve\n",[("run","just serve",2),("run","just s",4)]),"Taskfile.yml":("version: 3\ntasks:\n  lint:\n    cmds: [x]\n  ship-it:\n    cmds: [y]\n",[("run","task lint",3),("run","task ship-it",5)]),"more.mk":("one two: x\n\ty\n.PHONY: one\n",[("run","make one",1),("run","make two",1)]),
 "php/composer.json":('{"scripts":{\n"lint-all":"x"\n}}',[("run","composer lint-all",2)]),"tool/package.json":('{"devDependencies":{"vitest":"1","prisma":"1"}}',[]),
-"py/s.py":("import os\nos.environ['API_TOKEN']\nos.getenv(\"PORT\", 1)\nurl='postgres://admin:hunter2pass@db.internal.net/x'\n",[("settings","API_TOKEN",2),("settings","PORT",3),("out","db.internal.net",4)]),
+"py/s.py":("import os\nos.environ['API_TOKEN']\nos.getenv(\"PORT\", 1)\nurl='postgres://admin:"+"not-a-key"+"@db.internal.net/x'\n",[("settings","API_TOKEN",2),("settings","PORT",3),("out","db.internal.net",4)]),
 }
 for f,(t,_) in CASES.items(): w(f,t)
 w(".env.local","CANARY_KEY=canary\nURL=https://canary.example.io\n");w("tests/a.test.js","app.get('/only-in-a-test', x)\n");git("add","-A","-f");git("commit","-qm","x")

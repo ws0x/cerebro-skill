@@ -1,16 +1,24 @@
 """Each of these was a real bug: python -X utf8 tests/test_bugs.py"""
 from saved import *
+import time
 sys.path.insert(0,str(SK/"scripts"));import shared as s,carry
 load=lambda f: json.loads(f.read_text("utf-8"))
 CARD='K("blue","code","Aa","x")';OKP="- Aa => src/a/one.ts:1"
 # --- two at once: nothing gets lost
-def one(n,row):
+def one(n,row,more={}):
     kind,a=row
     if kind=="find": f=T/f"au{n}.json";f.write_text(json.dumps({"checked":["ownership"],"findings":[{"kind":"two-writers","parts":[f"P{n}"],"title":"t","evidence":"src/a/one.ts:1","breaks":"","main_path":False,"objection":"o","fix":"f","new":True}]}),"utf-8");return run("findings.py","add",f)
-    d=T/f"w{n}";d.mkdir();p=script(f"TST-{a}",f'd.head("lock","blue","TST-{a}: Big Shop, login","Sub {n}");d.zrow(0,"blue","Z",[{CARD}])',d);m=d/"m.md";m.write_text(OKP,"utf-8");return run("publish.py","TST",a,"Login "+a,"design",p,m)
+    d=T/f"w{n}";d.mkdir();p=script(f"TST-{a}",f'd.head("lock","blue","TST-{a}: Big Shop, login","Sub {n}");d.zrow(0,"blue","Z",[{CARD}])',d);m=d/"m.md";m.write_text(OKP,"utf-8");return run("publish.py","TST",a,"Login "+a,"design",p,m,more=more)
 got=[r for _,r in each([("pub","01"),("pub","02"),("find",0),("find",0),("find",0)],one)]
 ok("saves at the same time all work",all(c==0 for c,_ in got),"\n".join(o for c,o in got if c))
-got=each([0,1,2],lambda n,x: one(f"s{n}",("pub","02")));ok("the same number at once: one wins, the others hear it",sum(r[0]==0 for _,r in got)==1 and sum("another session just saved" in r[1] for _,r in got)==2,"\n".join(r[1] for _,r in got))
+gate=D/"_Cerebro"/"saving.lock";gate.write_text("test","utf-8")  # all three have read the notes before the first may save
+with concurrent.futures.ThreadPoolExecutor(3) as pool:
+    for i in range(3): (T/f"own{i}").mkdir()
+    jobs=[pool.submit(one,f"s{i}",("pub","02"),{k:str(T/f"own{i}") for k in ("TMPDIR","TEMP","TMP")}) for i in range(3)];end=time.time()+50
+    while time.time()<end and not all(any((T/f"own{i}").iterdir()) for i in range(3)): time.sleep(.05)
+    gate.unlink()
+    got=[(i,j.result()) for i,j in enumerate(jobs)]
+ok("the same number at once: one wins, the others hear it",sum(r[0]==0 for _,r in got)==1 and sum("another session just saved" in r[1] for _,r in got)==2,"\n".join(r[1] for _,r in got))
 ok("no finding is lost",len(load(D/"_Cerebro/TST findings.json")["findings"])==3,"");ok("no waiting file stays",not list((D/"_Cerebro").rglob("*.lock"))+list((D/"_Cerebro").rglob("*.tmp")))
 lock=D/"_Cerebro"/"saving.lock";lock.write_text("x");os.utime(lock,(1,1));c,o=run("project.py","right","01");ok("a lock left by a crash doesn't block",c==0,o)
 # --- a used number keeps its diagram
