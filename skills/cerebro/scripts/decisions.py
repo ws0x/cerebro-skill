@@ -116,6 +116,9 @@ def main():
     n, was = args[1], book.get(args[1])
     if args[0] == "check" and (not was or was["status"] == "open"):
         sys.exit(f"NOT SAVED: nothing was chosen under {code}-{n}.")
+    drawn = known[code]["diagrams"].get(n)
+    if args[0] == "save" and not was and (drawn["mode"] not in s.PLANS if drawn else int(n) != s.next_number(code, known[code])):
+        sys.exit(f"NOT SAVED: {code}-{n} is " + (f"'{drawn['name']}' ({drawn['mode']}), not a design" if drawn else "no diagram") + f". A new decision gets the next free number, {s.next_number(code, known[code]):02d}, and its drawing takes the same one.")
     wrong = wrong_decision(given) if args[0] == "save" else wrong_result(given, was["checks"], root)
     wrong += [f"the file shows {x}" for x in s.private(json.dumps(given, ensure_ascii=False), s.people(root, known[code]["name"]))]
     if wrong:
@@ -125,7 +128,10 @@ def main():
         if was and was.get("choice") and was["choice"] != given.get("choice"):  # changing your mind is fine, forgetting it is not
             before = before + [{"until": today, "choice": was["choice"], "because": was.get("because", "")}]
         book[n] = given | {"date": today} | ({"before": before} if before else {})
-        if was and was.get("checked") and was["checks"] == given.get("checks"):
+        same = was and all(was.get(k) == given.get(k) for k in ("choice", "checks")) and given["status"] == "chosen"
+        if was and was.get("checked") and not same:
+            print("LOOK: the decision changed, so what the code was checked against is gone. Check the build again.")
+        elif was and was.get("checked"):
             book[n] |= {"checked": was["checked"], "status": was["status"]}
     else:
         book[n]["checked"] = {"date": today, "commit": s.git("rev-parse", "HEAD", cwd=root), "results": sorted(given["results"], key=lambda x: x["check"])}

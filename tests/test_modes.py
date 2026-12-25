@@ -35,7 +35,7 @@ c,o=START('K("red","warn","Run it","npm run db:setup")');ok("a red card may say 
 c,o=START('K("blue","code","Run it","npm run db:setup")');ok("a blue one may not",c!=0 and "db:setup" in o,o)
 c,o=START('K("blue","code","Run it","npm tset")');ok("an unknown npm word is asked",c==0 and "npm tset" in o,o)
 c,o=START('K("blue","code","Run it","node scripts/none.js")');ok("a script that is not there is asked",c==0 and "scripts/none.js" in o,o)
-c,o=START('K("blue","code","Run it","npm start")');ok("npm's own words are fine",c==0 and "nobody could check" not in o,o)
+c,o=START('K("blue","code","Run it","npm ci")');ok("npm's own words are fine",c==0 and "nobody could check" not in o,o)
 c,o=START('K("blue","code","Run it","package.json:9")');ok("an old line number on the picture",c==0 and "the picture says package.json:9" in o,o)
 c,o=pub("03",G_,"- Paid once => t/pay.test.ts:2",mode="tests");ok("a green line that compares nothing",c==0 and "seems to compare nothing: paid once" in o,o);c,o=pub("03",G_,"- Paid once => t/pay.test.ts:3",mode="tests");ok("one that compares",c==0 and "compare nothing" not in o,o)
 c,o=run("leads.py");ok("a router with its own name",c==0 and "post /pay" in o and "not-a-way-in" not in o,o);ok("a package called cron is no job","cron 3" not in o and "node-cron" not in o.split("RUNS BY ITSELF")[1].split("TABLES")[0],o)

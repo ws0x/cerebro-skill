@@ -2,6 +2,7 @@
 import atexit
 import collections
 import contextlib
+import datetime
 import difflib
 import hashlib
 import json
@@ -13,6 +14,7 @@ import subprocess
 import sys
 import time
 import unicodedata
+import urllib.parse
 
 for stream in (sys.stdout, sys.stderr):
     stream.reconfigure(encoding="utf-8", errors="replace")
@@ -251,11 +253,14 @@ def files(code):
 
 
 def next_number(code, note):
-    """Never reuses a number, also when its diagram was deleted."""
+    """Never reuses a number, also when its diagram was deleted, or when a decision waits for its drawing."""
     used = [int(n) for n in note.get("diagrams", {})]
     for folder in (DIAGRAMS, ARCHIVE):
         used += [int(m.group(2)) for f in folder.glob(f"{code}-*.excalidraw") if (m := FILE.match(f.name))]
-    return max(used, default=0) + 1
+    number, waiting = max(used, default=0) + 1, {int(n) for n in decisions(code)}
+    while number in waiting:
+        number += 1
+    return number
 
 
 def words(text):
@@ -349,6 +354,7 @@ def cited(text, root):
                 lines = rows(here.read_bytes())
                 wrong += [f"{path} has no line {b}, it ends at {len(lines)}" for _, b in said if b > len(lines)][:1]
                 wrong += [f"{path}: {b} comes before {a}" for a, b in said if b < a]
+                wrong += [f"{path} has no line 0, the first one is 1" for a, _ in said if a == 0][:1]
                 wrong += [f"line {a} of {path} is empty" for a, b in said if 0 < a <= b <= len(lines) and not any(x.strip() for x in lines[a - 1:b])]
         elif inside and is_dir:
             folders.append(path.rstrip("/") + "/")
@@ -378,6 +384,29 @@ MODES = sorted(f.stem for f in (pathlib.Path(__file__).resolve().parent.parent /
 SNAPSHOTS = {"change": "a snapshot of one change", "incident": "a snapshot of what happened"}  # never refreshed
 PLANS = ("design", "blueprint")  # the modes that draw what is not built yet
 DATE = re.compile(r"\b\d{4}-\d\d-\d\d\b|\b\d{1,2} (?:Jan|Feb|Mar|Apr|May|Jun|Jul|Aug|Sep|Oct|Nov|Dec)[a-z]*\b(?: \d{4})?")
+MONTHS = "jan feb mar apr may jun jul aug sep oct nov dec".split()
+
+
+def no_day(text):
+    """Why none of the days in this text can be the day somebody looked, or None. Without a year only the day itself is checked."""
+    why = None
+    for m in DATE.finditer(text):
+        word = m.group()
+        try:
+            if word[:4].isdigit():
+                day = datetime.date.fromisoformat(word)
+            else:
+                n, month, *year = word.split()
+                day = datetime.date(int(year[0]) if year else 2024, MONTHS.index(month[:3].lower()) + 1, int(n))
+        except ValueError:
+            why = f"there is no day {word}"
+            continue
+        if day <= datetime.date.today() + datetime.timedelta(days=1):  # it can be tomorrow already somewhere else
+            return None
+        why = f"{word} is still to come, so nobody checked it then"
+    return why
+
+
 OPEN = re.compile(r"(planned|assumed|not confirmed)\s*:\s*", re.I)  # not a fact yet, so it is drawn dashed
 
 
@@ -400,6 +429,8 @@ def weak(proof, root, others=()):
     if any((n := notes().get(c)) and d in n["diagrams"] for c, d in re.findall(r"\b([A-Z]{3})-(\d{2,})\b", proof)):
         return None
     if DATE.search(proof):
+        if why := no_day(proof):
+            return why
         rest = DATE.sub(" ", proof)
         return None if re.match(r"from you\s*:", proof, re.I) or len(re.findall(r"\w+", rest)) >= 4 else "say what you checked, not only when"
     return "name a file of this project, or what you checked and the day"
@@ -612,7 +643,10 @@ def kept_lines(code, number, diagram, root):
     """The fingerprints saved with a diagram. For one from an older Cerebro: from the commit it was drawn at, where that tells."""
     path = NOTES / f"{code} proof" / f"{code}-{number}.lines.json"
     if path.is_file() and "saved" in diagram:  # else an older Cerebro saved it again since
-        return json.loads(path.read_text(encoding="utf-8"))
+        try:
+            return json.loads(path.read_text(encoding="utf-8"))
+        except ValueError:
+            print(f"LOOK: can't read {path.name}, so what its lines said before comes from Git, where Git knows it.")
     proof, commit, marks = path.with_name(f"{code}-{number}.md"), diagram.get("commit"), diagram.get("marks") or {}
     if not proof.is_file() or not commit:
         return {}
@@ -660,6 +694,24 @@ def close(word, known, n=1):
     return difflib.get_close_matches(word, sorted(known), n, 0.5)
 
 
+def code_links(root):
+    """link(path, first, last) gives the address of these lines on GitHub, or None when GitHub doesn't have the file in just this form. None without GitHub."""
+    m = re.search(r"(?:github\.com[:/]|^(?:[\w.-]+@)?github[\w-]*:)([\w.-]+/[\w.-]+?)(?:\.git)?/?$", git("remote", "get-url", "origin", cwd=root))
+    if not m:
+        return None
+    commit = git("rev-parse", "HEAD", cwd=root)
+    if not git("branch", "-r", "--contains", commit, cwd=root):
+        commit = next(filter(None, (git("merge-base", "HEAD", f"refs/remotes/origin/{b}", cwd=root) for b in ("HEAD", "main", "master"))), "")
+    moved = set(git("-c", "core.quotepath=false", "diff", "--name-only", "--relative", commit, cwd=root).splitlines()) if commit else set()
+    there = set(git("-c", "core.quotepath=false", "ls-tree", "-r", "--name-only", commit, cwd=root).splitlines()) if commit else set()
+
+    def link(path, a=None, b=None):
+        if path in there and path not in moved:
+            return f"https://github.com/{m.group(1)}/blob/{commit}/{urllib.parse.quote(path)}" + (f"#L{a}" if a else "") + (f"-L{b}" if b else "")
+    link.repo = m.group(1)
+    return link
+
+
 def finding_lines(code):
     """Where the fingerprints of the evidence are kept, apart from the list people read."""
     return NOTES / f"{code} proof" / "findings.lines.json"
@@ -668,7 +720,11 @@ def finding_lines(code):
 def moved_findings(root, code, book):
     """Open findings whose evidence says something else now: {id: [places]}. A reason to look, not proof that it is fixed."""
     path, out = finding_lines(code), {}
-    kept = json.loads(path.read_text(encoding="utf-8")) if path.is_file() else {}
+    try:
+        kept = json.loads(path.read_text(encoding="utf-8")) if path.is_file() else {}
+    except ValueError:
+        print(f"LOOK: can't read {path}, so nobody can tell if the code behind the findings changed. Tell the user: the drive's version history may have a good copy.")
+        return {}
     for i, f in book["findings"].items():
         if f["status"] == "open" and i in kept:
             if gone := [f"{file}:{a}" for file, (a, _), to in follow(root, kept[i]).get("x", []) if not to]:
@@ -768,7 +824,7 @@ PRIVATE = {
     "a phone number": r"(?<![\w.])\+\d(?:[ ().-]{0,2}\d){8,14}(?!\d)|(?<![\w.-])0\d{9,10}(?![\w-])",
     "an IP address": r"(?<![\d.])(?!127\.0\.0\.1|0\.0\.0\.0)(?:25[0-5]|2[0-4]\d|1?\d?\d)(?:\.(?:25[0-5]|2[0-4]\d|1?\d?\d)){3}(?![\d.])",
     "a key or token": r"\b(?:sk|pk|rk)_(?:live|test)_\w{10,}|\bsk-(?=[\w-]*\d)[\w-]{16,}|\bnpm_[A-Za-z0-9]{30,}|\bglpat-[\w-]{15,}|\bwhsec_\w{16,}|\bSG\.[\w-]{16,}\.[\w-]{16,}|\bhf_[A-Za-z0-9]{25,}"
-                      r"|\bsbp_[a-f0-9]{30,}|\bsb_secret_\w{10,}|\bdop_v1_[a-f0-9]{30,}|hooks\.slack\.com/services/\w+/\w+/\w+|discord(?:app)?\.com/api/webhooks/\d+/[\w-]+|\bGOCSPX-[\w-]{15,}|\bgh[pousr]_\w{20,}|\bgithub_pat_\w{20,}|\bxox[abprs]-[\w-]{10,}|\bAKIA[A-Z0-9]{16}|\bAIza[\w-]{30,}|\beyJ[\w-]{10,}\.[\w-]{10,}|-----BEGIN",
+                      r"|\bsbp_[a-f0-9]{30,}|\bsb_secret_\w{10,}|\bdop_v1_[a-f0-9]{30,}|hooks\.slack\.com/services/\w+/\w+/\w+|discord(?:app)?\.com/api/webhooks/\d+/[\w-]+|\blin_(?:api|oauth)_\w{20,}|\bntn_(?=\w*\d)\w{30,}|\bfigd_[\w-]{30,}|\bshp(?:at|ss|ca|pa)_[a-fA-F0-9]{30,}|\bdckr_pat_[\w-]{20,}|\bpypi-[\w-]{40,}|\bya29\.[\w-]{20,}|\bsntry[su]_\w{30,}|\bre_[A-Za-z0-9]{6,12}_[A-Za-z0-9]{20,}|\bGOCSPX-[\w-]{15,}|\bgh[pousr]_\w{20,}|\bgithub_pat_\w{20,}|\bxox[abprs]-[\w-]{10,}|\bAKIA[A-Z0-9]{16}|\bAIza[\w-]{30,}|\beyJ[\w-]{10,}\.[\w-]{10,}|-----BEGIN",
     "what looks like a password": r"(?i:password|passwd|pwd|(?<![A-Za-z])pass|secret|token|(?:api|access|private)_?key)(?!(?i:iz|[\w-]*(?:name|path|file|dir|type)\b))[\w-]*[\"']?\s*[=:]\s*[\"']?(?!process\b|env\b|os\b|import\b|config\b)(?!\.{0,2}/?[a-z_-]+/|[A-Za-z_]\w*\[\w*\])(?=[^\s\"'<>{}$()]*\d)(?=[^\s\"'<>{}$()]*[A-Za-z])[^\s\"'<>{}$()]{8,}|\b(?i:bearer)\s+(?=[\w.~+/-]*\d)[\w.~+/-]{20,}",
     "a long code, maybe a key": r"(?<![\w/.-])(?=[A-Za-z0-9]*[a-z])(?=[A-Za-z0-9]*[A-Z])(?=[A-Za-z]*\d+[A-Za-z]+\d)[A-Za-z0-9]{24,}(?![\w/.-])|(?<![\w/.-])(?=[a-f]*\d)[a-f0-9]{64}(?![\w/.-])",
     "a licence key or card number": r"(?<![\w-])(?=[A-Z0-9-]*\d)(?:(?:[A-Z0-9]{5}-){3,}[A-Z0-9]{5}|(?:[A-Z0-9]{4}-){3,}[A-Z0-9]{4})(?![\w-])",

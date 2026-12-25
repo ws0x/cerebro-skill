@@ -109,12 +109,21 @@ elif sys.argv[1:2] == ["back"]:
     if not held:
         sys.exit(f"STOP: there is no version before the last save of {code}-{number}. Older ones are in _Archive." if number else "Use, inside a project that has this diagram: project.py back 05")
     note = known[code]
-    s.remember(code, number, note)
-    for f in [f for f in s.files(code) if s.FILE.match(f.name).group(2) == number]:
-        print("Put away:", s.put_away(f))
+    now = s.snapshot(code, number, note)
+    target, moved = s.DIAGRAMS / s.file_name(code, number, note["name"], held["record"]["name"]), []
+    try:
+        for f in [f for f in s.files(code) if s.FILE.match(f.name).group(2) == number]:
+            moved.append((f, s.put_away(f)))
+        s.write(target, held["drawing"])
+    except OSError as e:  # Windows doesn't move a file that another program holds
+        for f, kept in moved:
+            os.replace(kept, f)
+        sys.exit(f"STOP: nothing changed. Can't replace the drawing of {code}-{number}. Is it open in another program? Close it and try again. ({e.strerror})")
+    for _, kept in moved:
+        print("Put away:", kept)
+    if now:  # only once the older version is in place, or a failure here would lose it
+        s.write(s.NOTES / f"{code} proof" / f"{code}-{number}.before.json", s.json.dumps(now, ensure_ascii=False))
     note["diagrams"][number] = held["record"]
-    target = s.DIAGRAMS / s.file_name(code, number, note["name"], held["record"]["name"])
-    s.write(target, held["drawing"])
     for x in s.BEFORE:
         kept = s.NOTES / f"{code} proof" / f"{code}-{number}{x}"
         s.write(kept, held["kept"][x]) if x in held["kept"] else kept.unlink(missing_ok=True)
@@ -136,15 +145,27 @@ elif sys.argv[1:2] == ["rename"]:
                 moves.append((f, to))
     if clash := [to.name for f, to in moves if to.exists() and not to.samefile(f)] or (len({to for _, to in moves}) < len(moves) and ["two files with one number"]):
         sys.exit(f"STOP: nothing renamed. In the way: {', '.join(clash)}")
+    for n, (f, to) in enumerate(moves):
+        try:
+            os.rename(f, to)
+        except OSError as e:
+            for was_there, now_there in moves[:n]:
+                os.rename(now_there, was_there)
+            sys.exit(f"STOP: nothing renamed. Can't rename {f.name}. Is it open in another program? Close it and try again. ({e.strerror})")
     for f, to in moves:
-        os.rename(f, to)
         print(f"Renamed: {f.name}  ->  {to.name}")
     was, note["name"] = note["name"], sys.argv[2]
     s.save_note(code, note)
     finish()
     if any((s.DIAGRAMS / "_Share").glob(f"{code}*")):
         share.update(code, note)
-    if old := [f"{code}-{n}" for f in s.files(code) if (n := s.FILE.match(f.name).group(2)) in note["diagrams"] and s.flat(f": {was}, ") in s.flat(" ".join(e["text"] for e in s.json.loads(f.read_text(encoding="utf-8"))["elements"] if e["type"] == "text" and not e.get("isDeleted")))]:
+
+    def says(f):
+        try:
+            return s.flat(" ".join(e["text"] for e in s.json.loads(f.read_text(encoding="utf-8"))["elements"] if e["type"] == "text" and not e.get("isDeleted")))
+        except (ValueError, KeyError):
+            return ""  # a damaged one is named by project.py
+    if old := [f"{code}-{n}" for f in s.files(code) if (n := s.FILE.match(f.name).group(2)) in note["diagrams"] and s.flat(f": {was}, ") in says(f)]:
         print(f"LOOK: inside the picture the title still says '{was}': {', '.join(old)}. Change it in their scripts, and save them again under the same numbers.")
 elif sys.argv[1:2] == ["right"]:
     args = [a for a in sys.argv[2:] if a != "--read-again"]
