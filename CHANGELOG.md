@@ -1,6 +1,6 @@
 # Changelog
 
-## 1.4.0 (not released yet)
+## 1.4.0 (25 December 2026)
 
 One new mode, 18 in all, and ten bugs from one more full look. Each has a test.
 
