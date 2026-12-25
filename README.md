@@ -2,14 +2,14 @@
 
 <p align="center">
 <a href="https://github.com/ws0x/cerebro-skill/actions/workflows/test.yml"><img src="https://github.com/ws0x/cerebro-skill/actions/workflows/test.yml/badge.svg?branch=main" alt="Tests"></a>
-<img src="https://img.shields.io/badge/modes-17-8b5cf6" alt="17 modes">
+<img src="https://img.shields.io/badge/modes-18-8b5cf6" alt="18 modes">
 <img src="https://img.shields.io/badge/packages_to_install-0-22c55e" alt="No packages to install">
 <img src="https://img.shields.io/badge/Windows_%7C_macOS_%7C_Linux-tested-4a9eed" alt="Tested on Windows, macOS and Linux">
 <a href="LICENSE"><img src="https://img.shields.io/badge/licence-MIT-f59e0b" alt="MIT licence"></a>
 </p>
 
 <p align="center">
-<a href="#install-it">Install</a> · <a href="#from-an-idea-to-a-well-built-project">The whole path</a> · <a href="#the-17-modes">17 modes</a> · <a href="#why-you-can-trust-a-box">Trust</a> · <a href="#questions">Questions</a> · <a href="CHANGELOG.md">What is new</a>
+<a href="#install-it">Install</a> · <a href="#from-an-idea-to-a-well-built-project">The whole path</a> · <a href="#the-18-modes">18 modes</a> · <a href="#why-you-can-trust-a-box">Trust</a> · <a href="#questions">Questions</a> · <a href="CHANGELOG.md">What is new</a>
 </p>
 
 Cerebro is a skill for [Claude Code](https://claude.com/claude-code), and it works in Codex and Google Antigravity too. Say what you want to know, or what you want to build, in plain words. It answers with real, editable [Excalidraw](https://excalidraw.com) drawings, and it says where every box comes from.
@@ -218,6 +218,15 @@ Findings are remembered. A weak point you accepted isn't raised again as new.
 
 A decision is saved with 3 to 7 checks. After building, each one is answered with a line of code, or named as missing.
 
+## Turn it into tickets
+
+| Say | You get |
+|---|---|
+| *Put the findings in Linear* | `tickets`: a table of small tickets with priority, milestone and what waits for what. Nothing is created before your yes |
+| *Which tickets are really done?* | Commits and proof next to each ticket. A merge alone doesn't count as done, and it moves a ticket only when you say so |
+
+Each ticket is one result that fits one pull request, with the lines of code it is about. A script refuses vague titles, tickets nobody can check, private data, and ones that look like a ticket you have. It needs a connection from your AI app to Linear. Without one, you get the tickets as text.
+
 ## From an idea to a well-built project
 
 Cerebro plans and checks. Building is your job, or your AI's. This is how they take turns:
@@ -230,7 +239,8 @@ Cerebro plans and checks. Building is your job, or your AI's. This is how they t
 | **4. Compare** | `/cerebro refresh` | Each planned box compared with the code: built, built differently, or not yet | You know what was built differently |
 | **5. Look inside** | `/cerebro architecture lifecycle` | Drawings of the real thing, with proof | They match what you meant |
 | **6. Harden** | `/cerebro audit security` | Weak points, worst first | The "fix now" list is empty |
-| **7. Grow** | `/cerebro design: your next question` | A saved decision with checks | Go back to 3 |
+| **7. Split up** | *Make tickets of what is left* | Small tickets in your tool, in the right order | Each one is proven, not only merged |
+| **8. Grow** | `/cerebro design: your next question` | A saved decision with checks | Go back to 3 |
 
 You can start at any row. Nothing before it is required.
 
@@ -238,7 +248,7 @@ You can start at any row. Nothing before it is required.
 
 *Cerebro drew this map of itself. [Open the editable file](docs/mode-map.excalidraw) at excalidraw.com.*
 
-## The 17 modes
+## The 18 modes
 
 You don't have to remember them. Plain words are enough, and a small question gets a short answer instead of a drawing.
 
@@ -274,13 +284,14 @@ You don't have to remember them. Plain words are enough, and a small question ge
 </details>
 
 <details>
-<summary><b>🟡 Decide</b>: 2 modes</summary>
+<summary><b>🟡 Decide</b>: 3 modes</summary>
 <br>
 
 | Mode | Question | What it draws |
 |---|---|---|
 | `design` | How should we build this, and why? | Options side by side, one suggestion, and what would change it |
 | `blueprint` | What are we going to build, for whom, in which order? | Up to six sides of a project before it has code, then a task list |
+| `tickets` | What is next, in small pieces, and where does each stand? | Nothing. It makes tickets in Linear or another tool, after your yes |
 </details>
 
 <details>
@@ -319,10 +330,10 @@ You don't have to remember them. Plain words are enough, and a small question ge
 <summary><b>What it never does</b></summary>
 <br>
 
-- Change your code, your hosting or your accounts. It adds a task list or a decision record to your project only after your yes
+- Change your code, your hosting or your accounts. It adds a task list or a decision record to your project, or tickets to your tool, only after your yes
 - Open files that hold passwords or keys
 - Attack or load-test a live system
-- Upload or post anything, unless you ask for a pull request comment and approve it
+- Upload or post anything, unless you ask for a pull request comment or for tickets, and approve them
 - Save or export a diagram with a key or token it recognises. An email address, a phone number or the full name of someone in the project's Git history needs your yes first. It can't recognise other people's names
 </details>
 
@@ -348,7 +359,7 @@ your diagrams folder/
   ABC-05 - Corner Shop Website - Login Journey.excalidraw    the real, editable diagram
   _Share/     a picture of each diagram, and one web page per project with all of them
   _Archive/   older versions
-  _Cerebro/   the memory: proof, drawing scripts, findings and decisions
+  _Cerebro/   the memory: proof, drawing scripts, findings, decisions and tickets
 ```
 
 **For people without Excalidraw,** send them the one web page from `_Share`. It works offline and holds every diagram of the project. Cerebro never uploads it.

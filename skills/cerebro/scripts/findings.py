@@ -129,7 +129,8 @@ def main():
             sys.exit(f"NOT SAVED: can't read {args[1]}: {e}")
         if wrong := check(audit, kinds(), old, root, names):
             sys.exit("NOT SAVED:\n" + "\n".join(f"- {w}" for w in wrong[:20]))
-        found = set()
+        kept = s.finding_lines(code)
+        codes, found = s.load(kept, {}), set()  # before anything is written: a damaged one stops the save
         for f in audit["findings"]:
             i = identity(f["kind"], f["parts"])
             found.add(i)
@@ -142,8 +143,7 @@ def main():
         for i, f in old.items():
             if i not in found and f["status"] == "open" and kinds().get(f["kind"]) in audit["checked"]:
                 print(f"Not seen this time, still open: {i}. Look at it before you call it fixed.")
-        kept = s.finding_lines(code)
-        s.write(kept, json.dumps((json.loads(kept.read_text(encoding="utf-8")) if kept.is_file() else {}) | {identity(f["kind"], f["parts"]): s.quotes(root, f"- x => {f['evidence']}") for f in audit["findings"]}))
+        s.write(kept, json.dumps(codes | {identity(f["kind"], f["parts"]): s.quotes(root, f"- x => {f['evidence']}") for f in audit["findings"]}))
         book["audits"].append({"date": today, "commit": s.git("rev-parse", "HEAD", cwd=root), "checked": audit["checked"], "unknown": audit.get("unknown", [])})
         s.write(path, json.dumps(book, ensure_ascii=False, indent=1) + "\n")
     elif args[:1] in (["accept"], ["fixed"]) and len(args) == 3 and args[2].strip():
@@ -177,4 +177,5 @@ def main():
             print("  could not check:", u)
 
 
-main()
+if __name__ == "__main__":
+    main()

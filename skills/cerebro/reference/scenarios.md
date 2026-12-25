@@ -26,6 +26,9 @@ Match what the person will do with the answer. When two fit, draw the first and 
 | Why does this report show the wrong total? | `data`, where a number comes from | one wrong line is a bug: just find it |
 | Why is the bill so high? | `performance`, what it costs | |
 | I have an idea for an app | `blueprint` | `design` answers one question about how to build |
+| Put these findings in Linear | `tickets` | `audit` finds them, and stops at a list |
+| Which of our tickets are really done? | `tickets`, sync | a refresh compares drawings with the code, not tickets |
+| Write the task list for the plan | `blueprint`, its task list | `tickets` is for a team that works from a tool |
 
 ## By who asks
 
@@ -72,4 +75,5 @@ Match what the person will do with the answer. When two fit, draw the first and 
 - A fact: which port, which version, where is this function. Answer it.
 - An order to change code: fix this, rename that, split this file. That is not Cerebro: do it without. "How should we split it?" is a question, so it is.
 - A number settles it: "3 orders a minute, do we need a queue?" No, and why.
+- One ticket about something the user just said: write it in their tool. `tickets` is for what Cerebro found or planned.
 - A chart of sales or users: another tool.

@@ -349,7 +349,7 @@ def advice(p):
 def pictures(code, note, p):
     """The saved diagrams of this plan, {number: elements}. Other designs of the project don't count."""
     ours = {n for n, d in note["diagrams"].items() if d["mode"] == "blueprint" or n == p.get("decision")}
-    return {n: [e for e in json.loads(f.read_text(encoding="utf-8"))["elements"] if not e.get("isDeleted")]
+    return {n: [e for e in s.load(f, {})["elements"] if not e.get("isDeleted")]
             for f in s.files(code) if (n := s.FILE.match(f.name).group(2)) in ours}
 
 
@@ -746,4 +746,5 @@ def main():
     show(code, note, was)
 
 
-main()
+if __name__ == "__main__":
+    main()

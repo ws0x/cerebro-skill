@@ -1,5 +1,30 @@
 # Changelog
 
+## 1.4.0 (not released yet)
+
+One new mode, 18 in all, and ten bugs from one more full look. Each has a test.
+
+**New mode `tickets`**
+- It turns findings, decisions, task lists and cards into small tickets in Linear, or as text for another tool. You see one table, and nothing is created before your yes
+- A script refuses vague titles, checks that can't fail, more than one pull request in a ticket, code that changed since the finding, too many urgent ones, private data, and what looks like a ticket you have
+- If it stops halfway, nothing is made twice: every ticket carries a mark
+- `sync` compares tickets with commits and proof. A merge is not taken for a fix, and tickets move only when you say so
+
+**Nothing gets lost**
+- `project.py back` with the drawing open in another program lost the earlier version. Now it stops, and nothing changes
+- `project.py rename` with one file open renamed only half of them. Now it is all or nothing, also when a drawing is damaged
+- A damaged file with fingerprints no longer crashes the scripts or gets written over
+
+**Proof**
+- Line 0 is no proof, and neither is a day that doesn't exist or is still to come
+- When the choice or the checks of a decision change, "built" no longer stays. The build must be checked again
+- A decision takes the next free number, and no other diagram can take it before its drawing is there
+- `npm start`, `npm test` and `npm run-script x` need a script in the project, as `npm run x` already did
+
+**Private things**
+- Keys of Linear, Notion, Figma, Shopify, Docker, PyPI, Google, Sentry and Resend are caught
+- Links you add by hand are checked too
+
 ## 1.3.0 (25 December 2026)
 
 Thirty improvements after a full look at every mode and script. Five new modes, 17 in all.

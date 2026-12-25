@@ -20,7 +20,6 @@ import shutil
 import sys
 import tempfile
 import time
-import urllib.parse
 
 sys.dont_write_bytecode = True
 sys.path.insert(0, str(pathlib.Path(__file__).resolve().parent))
@@ -63,24 +62,18 @@ def parts(elements, mode=""):
 
 def links(elements, proof, root):
     """Make each card open the exact lines on GitHub. Only for files that are there in just this form."""
-    m = re.search(r"(?:github\.com[:/]|^(?:[\w.-]+@)?github[\w-]*:)([\w.-]+/[\w.-]+?)(?:\.git)?/?$", s.git("remote", "get-url", "origin", cwd=root))
-    if not m:
+    if not (link := s.code_links(root)):
         return None
-    commit = s.git("rev-parse", "HEAD", cwd=root)
-    if not s.git("branch", "-r", "--contains", commit, cwd=root):
-        commit = next(filter(None, (s.git("merge-base", "HEAD", f"refs/remotes/origin/{b}", cwd=root) for b in ("HEAD", "main", "master"))), "")
-    moved = set(s.git("-c", "core.quotepath=false", "diff", "--name-only", "--relative", commit, cwd=root).splitlines()) if commit else set()
-    there = set(s.git("-c", "core.quotepath=false", "ls-tree", "-r", "--name-only", commit, cwd=root).splitlines()) if commit else set()
     boxes = s.boxes(elements)
     made = 0
     for e in elements:
         box = next((boxes[g] for g in e["groupIds"] if g in boxes), None) if e["type"] == "text" and e["fontSize"] == 18 else None
         if not box or s.OPEN.match(line := proof.get(s.title(e), "")):
             continue
-        if files := [f for f in s.cited(line, root)[0] if f in there and f not in moved]:
+        if files := [f for f in s.cited(line, root)[0] if link(f)]:
             at = re.search(re.escape(files[0]) + r"`?(?::(\d+)(?:-(\d+))?|\s+lines?\s+(\d+)(?:\s*(?:-|to)\s*(\d+))?)", line)
             a, b = (at.group(1) or at.group(3), at.group(2) or at.group(4)) if at else (None, None)
-            box["link"] = f"https://github.com/{m.group(1)}/blob/{commit}/{urllib.parse.quote(files[0])}" + (f"#L{a}" if a else "") + (f"-L{b}" if b else "")
+            box["link"] = link(files[0], a, b)
             made += 1
     return made
 
@@ -161,7 +154,7 @@ def old_places(elements, proof, root):
     return list(dict.fromkeys(out))
 
 
-RUN = re.compile(r"\b(?:(?:npm|pnpm|yarn|bun) run|composer run(?:-script)?) ([\w@][\w:./@-]*)")  # can only be a command
+RUN = re.compile(r"\b(?:(?:npm|pnpm|yarn|bun) run(?:-script)?|composer run(?:-script)?) ([\w@][\w:./@-]*)")  # can only be a command
 ALONE = re.compile(r"(?:^(?:\d+[.)])?|&&|[;$`])\s*(make|just|task|npm|pnpm|yarn|composer) ([a-z][\w:-]*)(?=\s*(?:$|&&|[;`]))")  # a whole line of its own. "make sense" inside a sentence is English
 FILE = re.compile(r"(?:^|&&|[;$`]|\d[.)])\s*(?:node|python3?|py|tsx|ts-node|bash|sh|php|ruby) ((?:[\w.-]+/)*[\w-]+\.(?:[cm]?[jt]s|py|sh|php|rb))\b")
 NPM = {"i", "ci", "run", "login", "version", "view", "ls", "pack", "prune", "rebuild", "uninstall", "cache", "config", "help", "stop", "restart", "t", "it"}
@@ -183,6 +176,11 @@ def no_command(elements, root):
                 wrong.add(m.group().rstrip(".:"))
         for m in ALONE.finditer(text):
             tool, name = m.groups()
+            if tool in ("npm", "pnpm", "yarn", "composer") and name in ("test", "t", "start"):  # short for "run test": without that script it only fails
+                script = f"{'composer' if tool == 'composer' else 'npm run'} {'test' if name == 't' else name}"
+                if script not in run and not (script == "npm run start" and tool == "npm" and any(n.rpartition("/")[2] == "server.js" for n in project.names)):
+                    wrong.add(f"{tool} {name}")
+                continue
             if tool == "npm" and name in OWN | NPM:
                 continue
             if tool != "npm" and name in there or tool in ("pnpm", "yarn", "composer") and name in OWN | installed or tool in ("just", "task") and tool not in tools:
@@ -342,6 +340,8 @@ def main():
     if s.find(known, root, repo) != a.code:
         sys.exit(f"NOT SAVED: {a.code} is another project. Run this from inside {known[a.code]['folder']}.")
     note = known[a.code]
+    if a.mode == "tickets":
+        sys.exit("NOT SAVED: tickets draws nothing. Use tickets.py")
     if a.mode not in s.MODES:
         sys.exit(f"NOT SAVED: '{a.mode}' is not a mode." + (f" Did you mean {near[0]}?" if (near := s.close(a.mode, s.MODES)) else "") + " The modes are: " + ", ".join(s.MODES))
     if not re.fullmatch(r"\d{2,}", a.number):
@@ -354,7 +354,7 @@ def main():
     label = f"{a.code}-{a.number}"
     old_files = [f for f in s.files(a.code) if s.FILE.match(f.name).group(2) == a.number]
     recorded, following = note["diagrams"].get(a.number), s.next_number(a.code, note)
-    if not old_files and not recorded and int(a.number) != following:
+    if not old_files and not recorded and int(a.number) != following and not (a.mode in s.PLANS and a.number in s.decisions(a.code)):
         sys.exit(f"NOT SAVED: the next free number is {a.code}-{following:02d}.")
 
     if recorded and recorded["mode"] != a.mode and flat(recorded["name"]) != flat(a.purpose) and not a.replace:
@@ -418,6 +418,7 @@ def main():
     if note["diagrams"].get(a.number) != recorded:
         sys.exit(f"NOT SAVED: another session just saved {label}. Run project.py and look at it first.")
     linked = links(elements, proof, root)
+    ours = {e["link"] for e in elements if e.get("link")}
     baseline, plain, kept_edits = s.NOTES / f"{a.code} proof" / f"{label}.shape.json", {e["id"]: carry.seen(e) for e in elements}, []
     extra_files = {}
     for f in old_files:
@@ -444,7 +445,7 @@ def main():
     if a.mode == "tests" and (soft := [t for t in green(elements) if not any(CHECKS.search(" ".join(s.rows((root / f).read_bytes())[x - 1:y])) for f in s.cited(proof.get(t, ""), root)[0] for x, y in s.spans(proof[t], f))]):
         print(f"LOOK: these green cards name a line that seems to compare nothing: {', '.join(soft[:8])}. Name the line that would fail.")
     if kept_edits:
-        if shown := s.private("\n".join(e["text"] for e in elements if e["type"] == "text"), names, a.allow):
+        if shown := s.private("\n".join([e["text"] for e in elements if e["type"] == "text"] + [e["link"] for e in elements if e.get("link") and e["link"] not in ours]), names, a.allow):
             sys.exit("NOT SAVED: what the user wrote by hand shows something private. Ask them:\n" + "\n".join(f"- {x}" for x in shown))
         fine, said = draw.check(drawing)
         if not fine:
