@@ -1,8 +1,8 @@
 # Changelog
 
-## Not released yet
+## 1.3.0 (25 December 2026)
 
-Thirty improvements after a full look at every mode and script.
+Thirty improvements after a full look at every mode and script. Five new modes, 17 in all.
 
 **Five new modes**
 - `impact`: what breaks if you change or remove this, and in which order is it safe? A file that imports the thing and that nobody names stops the save. Files that name a table are listed
@@ -42,8 +42,11 @@ Thirty improvements after a full look at every mode and script.
 - A drawing script can't reach files, settings or other programs, and an endless one is stopped
 - A drawing that is open in another program is left as it was, with a message
 
-Diagrams made with 1.1.0 or 1.2.0 keep working. Their lines get fingerprints at the next save. A computer that still has one of those can use the same diagrams folder.
-A text such as an address that you once allowed on a picture is asked about once more. Your answer is kept: `share.py --allow "exact text"`.
+**If you already use Cerebro**
+- Diagrams made with 1.1.0 or 1.2.0 keep working. Their lines get fingerprints at the next save. A computer that still has one of those versions can use the same diagrams folder
+- A text such as an address that you once allowed on a picture is asked about once more. Your answer is kept: `share.py --allow "exact text"`
+
+**Known limit:** when two arrows join the same two cards and you delete one by hand, it can come back if the number of arrows between them changes.
 
 ## 1.2.0 (25 December 2026)
 
