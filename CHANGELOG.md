@@ -1,5 +1,50 @@
 # Changelog
 
+## Not released yet
+
+Thirty improvements after a full look at every mode and script.
+
+**Five new modes**
+- `impact`: what breaks if you change or remove this, and in which order is it safe? A file that imports the thing and that nobody names stops the save. Files that name a table are listed
+- `start`: for a new developer, or someone who takes a project over. An `npm run`, `make`, `just` or `task` command that no file defines stops the save
+- `product`: what people can do today, and what is only half there. It names the pages and commands you left out
+- `tests`: which promises the tests protect. Green needs a line inside a test that is switched on, and a CI file
+- `incident`: what went wrong, why nothing stopped it, and what will next time
+
+**Proof follows the code**
+- Every cited line has a fingerprint. When code moves, `proof.py --move` corrects the numbers. When a line says something else, its card must be read again
+- `right`, findings and decisions use the same check. A finding is marked when its lines change, and it is fixed only with a line, a commit or a day
+- Empty lines, lines past the end, a wrong spelling of the path and key files are no proof
+- Bars in a timeline need a proof too
+
+**It reads more**
+- Imports in Go, C#, Rust, Dart, Ruby, Swift, C and C++, and more kinds of short paths. It says when it can't be sure, and names packages that no file uses
+- `facts.py --who PATH`: who uses a file, directly and through others, and which tests reach it
+- `leads.py`: ways in, commands, jobs, tables, settings and outside addresses, each with its line
+- Guidance by kind of project: apps, libraries, devices, extensions, no-code, games, models, several repositories. Also cost, "where does this number come from" and "delete everything about one person"
+- Six more common systems: AI steps and agents, moving from old to new, imports, bookings, many customers in one system, files
+- `scenarios.md`: 50 requests and the mode that fits, with the close calls
+
+**Drawing**
+- Arrows find their way around cards and back to the same card. Labels of arrows and long names fit
+- Text in any script fits its card, and Arabic and Hebrew sit on the right
+- The checker finds arrows that end in the air, text half over a card and zones over each other
+
+**Nothing gets lost**
+- Two sessions can save at the same time
+- A used number isn't taken by a different kind of diagram, unless you say `--replace`. `project.py back 05` brings the last version back
+- Links, line widths, turns, opacity, arrowheads, fill patterns, fonts and the way of an arrow are kept when you change them by hand
+- One damaged file no longer stops everything. `project.py relink ABC` joins a project whose address changed
+- More kinds of keys are caught, also in what you typed by hand before sharing. Names that only look like keys pass
+
+**Quicker and tougher**
+- Projects with thousands of Python or C files are read in seconds instead of minutes, and long lines or thousands of blank lines no longer hold it up
+- A drawing script can't reach files, settings or other programs, and an endless one is stopped
+- A drawing that is open in another program is left as it was, with a message
+
+Diagrams made with 1.1.0 or 1.2.0 keep working. Their lines get fingerprints at the next save. A computer that still has one of those can use the same diagrams folder.
+A text such as an address that you once allowed on a picture is asked about once more. Your answer is kept: `share.py --allow "exact text"`.
+
 ## 1.2.0 (25 December 2026)
 
 A stricter `blueprint`, after testing it with plans that should have failed and with a new made-up owner.

@@ -29,7 +29,7 @@ If you changed the instructions (`SKILL.md`, `modes`, `style.md`), also try them
 
 - **No packages.** The scripts use only what comes with Python, so installing stays one command.
 - **The look stays.** Hand-drawn, one colour with one meaning. Better helpers are welcome, a new style is not.
-- **A new mode needs a question** that none of the 12 answers. Most ideas fit inside one.
+- **A new mode needs a question** that no other mode answers. Most ideas fit inside one. Add it to `SKILL.md`, `share.py`, the README, `scenarios.md`, the map, the quiz in `tests/behaviour.py` and the number in `docs/art/hero.svg`. `tests/test_names.py` compares them.
 - **A rule that matters is checked by a script,** not only asked for in words.
 - **Short words.** Many readers don't have English as their first language.
 - **Say where an idea came from** in `skills/cerebro/CREDITS.md`, with its licence.
@@ -38,6 +38,6 @@ If you changed the instructions (`SKILL.md`, `modes`, `style.md`), also try them
 |---|---|
 | `SKILL.md` | The steps every mode shares |
 | `modes/` | One file per mode. Only the one in use is read |
-| `reference/` | Numbers, weak points and common systems |
-| `scripts/` | Numbers, proof checks, code facts, saving, sharing |
+| `reference/` | Numbers, weak points, common systems, requests and their mode, the first run |
+| `scripts/` | Diagram numbers, proof checks, code facts, ways in, saving, sharing |
 | `kit/` | The drawing library, the layout checker and the preview |

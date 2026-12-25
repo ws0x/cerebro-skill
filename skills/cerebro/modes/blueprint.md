@@ -8,7 +8,7 @@ A blueprint is one plan shown from up to six sides. The plan is a file that a sc
 
 ## 1. Resume or begin
 
-The project needs its code first (`project.py new`, step 1 of the skill). Then run `python -I "SKILL/scripts/blueprint.py"`. A saved plan is where you start: don't ask again what was answered.
+The project needs its 3-letter code first: `project.py new`, see [first-time](../reference/first-time.md). Then run `python -I "SKILL/scripts/blueprint.py"`. A saved plan is where you start: don't ask again what was answered.
 
 Take in everything the user already gave: their message, notes, a brief, links, an older app. Never ask what is in there.
 
@@ -32,7 +32,7 @@ Read the answers against each other before you plan:
 - **They want everything at once.** Don't argue twice. Put it in order: at most 8 features first, the rest `later` because the first version must work first. Ask if the order is right.
 - **"I don't know", or no answer to that point.** Use your suggestion, list it in `assumed` and `waiting`, and ask again in the report.
 
-Second round only when an answer opens something that changes the plan, 3 questions at most. Nobody there to answer? Use your suggestions, list them in `assumed`, and leave the plan `open`.
+Ask a second time only when an answer changes the plan. Then ask 3 questions at most. Nobody there to answer? Use your suggestions, list them in `assumed`, and leave the plan `open`.
 
 **Look for what nobody said.** Live one real day as each person, from the first morning to the last. Who puts in the first data? What if it is called off or changed after others have answered? Someone presses the wrong button, loses the link, leaves? How does each person get in the first time, and what keeps the others out? These become `made_by`, `changed_by`, a check or a promise, not more features.
 

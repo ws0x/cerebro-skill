@@ -23,4 +23,15 @@ c,o=R("android/app/.../data -> android/app/.../ui");ok("rule with short names","
 c,o=R("app/Models -> app/Http");ok("kept rule",c==0 and "Broken by\n  none found" in o,o)
 c,o=R("app/Nope -> app/Http");ok("a folder that is not there",c!=0 and "STOP: write a rule" in o,o)
 c,o=run("facts.py","app","--depth","1");ok("scope",c==0 and "app/Http" in o and "android" not in o,o)
+# --- the modes are called the same everywhere
+import ast
+ROOT=SK.parent.parent;rd=lambda f: (ROOT/f).read_text("utf-8");modes=sorted(f.stem for f in (SK/"modes").glob("*.md"));table=lambda t: sorted(re.findall(r"^\| `([a-z]+)` \|",t,re.M))
+skill=rd("skills/cerebro/SKILL.md");ok("SKILL.md has every mode",sorted(re.findall(r"\]\(modes/([a-z]+)\.md\) \|",skill))==modes,str(modes))
+sys.path.insert(0,str(SK/"scripts"));import share;ok("the shared page asks for every mode",sorted(share.ASKS)==modes,str(sorted(share.ASKS)))
+readme=rd("README.md");part=readme[readme.index(f"## The {len(modes)} modes"):];ok("README lists every mode",table(part)==modes,str(table(part)));ok("README counts them",readme.count(f"{len(modes)} modes")>=3 and f"modes-{len(modes)}-" in readme)
+ok("README counts each group",sum(map(int,re.findall(r"</b>: (\d+) modes",readme)))==len(modes))
+sc=rd("skills/cerebro/reference/scenarios.md");used=set(re.findall(r"`([a-z]+)`",sc));ok("scenarios.md names only real modes, and all of them",used==set(modes),str(used^set(modes)))
+picks=ast.literal_eval(re.search(r"^PICKS=(\[.*?\)\])\n",rd("tests/behaviour.py"),re.M|re.S).group(1));ok("the quiz covers every mode",{m for _,m in picks}-{"no diagram","refresh","not cerebro"}==set(modes),str({m for _,m in picks}^set(modes)))
+cards={e["text"] for e in json.loads(rd("docs/mode-map.excalidraw"))["elements"] if e["type"]=="text"};ok("the map shows every mode",set(modes)<=cards,str(set(modes)-cards));ok("the picture on the front page",f"{len(modes)} ways" in rd("docs/art/hero.svg"))
+ok("SKILL.md is short enough",len(skill.split())<=1700)
 done()

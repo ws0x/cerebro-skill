@@ -54,11 +54,15 @@ def wrong_result(r, checks, root):
     wrong = []
     if sorted(str(x.get("check")) for x in rows) != sorted(str(n) for n in range(1, len(checks) + 1)):
         wrong.append(f"give one result for each check, 1 to {len(checks)}")
+    if any(type(x.get("check")) is not int for x in rows):
+        return ["check is the number of the check, without quotes: 1"]
     for x in rows:
         if x.get("state") not in STATES:
             wrong.append(f"check {x.get('check')}: state is one of {', '.join(STATES)}")
         elif x["state"] != "missing" and (s.OPEN.match(str(x.get("proof", ""))) or (why := s.weak(str(x.get("proof", "")), root))):
             wrong.append(f"check {x.get('check')}: " + (why if not s.OPEN.match(str(x.get("proof", ""))) else "a plan is not proof that it was built"))
+        elif x["state"] != "missing" and not any(s.cited(str(x["proof"]), root)[:2]) and not s.DATE.search(str(x["proof"])):
+            wrong.append(f"check {x['check']}: a diagram shows the plan, not the code. Name the line")
         elif x["state"] != "done" and not str(x.get("note", "")).strip():
             wrong.append(f"check {x.get('check')}: say in note what is {x['state']}, and where you looked")
     return wrong
@@ -93,6 +97,8 @@ def main():
     code = s.find(known, root, repo)
     if not code:
         sys.exit("STOP: this project has no code yet. Run project.py new first.")
+    if sys.argv[2:]:
+        s.my_turn()
     book, args, today = s.decisions(code), sys.argv[1:], f"{datetime.date.today():%Y-%m-%d}"
     if not args:
         for n, d in sorted(book.items()):

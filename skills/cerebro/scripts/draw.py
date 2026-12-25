@@ -7,11 +7,15 @@ diagram and runs again at the next update, maybe from a shared folder. So it can
 """
 import ast
 import builtins
+import faulthandler
 import math
+import os
 import pathlib
 import re
+import string
 import subprocess
 import sys
+import threading
 import types
 
 sys.dont_write_bytecode = True
@@ -22,14 +26,28 @@ SAFE = "abs all any bool dict divmod enumerate filter float frozenset int isinst
 INSIDE = re.compile(r"_|(gi|cr|ag|tb|co|f)_|mro$")  # attributes that lead out of the drawing and into Python itself
 
 
+def plain(text):
+    """A format text that only puts values in. {0.name} and {0[key]} can reach inside things."""
+    try:
+        return isinstance(text, str) and all(not re.search(r"[.\[]", name or "") and plain(spec or "") for _, name, spec, _ in string.Formatter().parse(text))
+    except ValueError:
+        return False
+
+
 def refuse(tree):
     """Why this is not a plain drawing script, or None."""
     for n in ast.walk(tree):
         line = f"line {getattr(n, 'lineno', '?')}: "
         if isinstance(n, ast.Import) and any(a.name != "math" for a in n.names) or isinstance(n, ast.ImportFrom) and (n.module not in ("kit", "math") or n.level):
             return line + "it may import only kit and math. No sys.path line is needed"
+        if isinstance(n, ast.alias) and n.name.startswith("_"):  # math.__loader__ opens every other module
+            return line + "names like that are not for drawing"
+        if isinstance(n, ast.Match):
+            return line + "use if instead of match"  # a pattern can reach a hidden name without writing it as one
         if isinstance(n, ast.Attribute) and INSIDE.match(n.attr) or isinstance(n, ast.Name) and n.id.startswith("__"):
             return line + "names like that are not for drawing"
+        if isinstance(n, ast.Attribute) and n.attr in ("format", "format_map") and not (isinstance(n.value, ast.Constant) and plain(n.value.value)):
+            return line + "use an f-string here"
         if isinstance(n, ast.Name) and hasattr(builtins, n.id) and n.id not in SAFE:
             return line + f"{n.id} is not available in a drawing"
 
@@ -56,8 +74,19 @@ def make(script, folder):
 
     tools = types.ModuleType("kit")
     tools.__dict__.update({n: getattr(kit, n) for n in kit.__all__} | {"D": Sheet, "__all__": kit.__all__})
-    names = {n: getattr(builtins, n) for n in SAFE} | {"__import__": lambda name, *_: {"kit": tools, "math": math}[name]}
+    numbers = types.ModuleType("math")  # only what is public, so nothing in it leads further
+    numbers.__dict__.update({n: getattr(math, n) for n in dir(math) if not n.startswith("_")})
+    names = {n: getattr(builtins, n) for n in SAFE} | {"__import__": lambda name, *_: {"kit": tools, "math": numbers}[name]}
     folder.mkdir(parents=True, exist_ok=True)
+    limit = int(os.environ.get("CEREBRO_PATIENCE") or 60)
+
+    def stop():
+        print(f"STOP: {script.name} ran for {limit} seconds without an end. Is there a loop that never stops?", flush=True)
+        os._exit(1)
+    clock = threading.Timer(limit, stop)
+    clock.daemon = True
+    clock.start()
+    faulthandler.dump_traceback_later(limit + 2, exit=True)  # one long calculation never lets the clock above speak
     try:
         exec(compile(tree, str(script), "exec"), {"__builtins__": names, "__name__": "drawing"})
     except Exception as e:  # the script is the user's drawing: name the line, not our own stack
@@ -68,6 +97,9 @@ def make(script, folder):
                 lines.append(at.tb_lineno)
             at = at.tb_next
         sys.exit(f"STOP: {script.name} line {lines[-1] if lines else '?'}: {type(e).__name__}: {e}")
+    finally:
+        clock.cancel()
+        faulthandler.cancel_dump_traceback_later()
     if len(made) != 1:
         sys.exit(f"STOP: {script.name} saved {len(made)} drawings. One script makes one.")
     return made[0]

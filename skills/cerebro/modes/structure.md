@@ -10,7 +10,7 @@
 python -I "SKILL/scripts/facts.py"            # add a folder to look inside one part, --depth 3 for more detail
 ```
 
-It gives leads, not verdicts. Open the files behind each circle, hub and pair before you draw it. It can't see calls over HTTP, queues or names built at run time: find those by reading. It covers JavaScript, TypeScript, Python, PHP, Kotlin and Java. The languages it calls "not covered" need reading by hand.
+It gives leads, not verdicts. Open the files behind each circle, hub and pair before you draw it. It can't see calls over HTTP, queues or names built at run time: find those by reading. It covers JavaScript, TypeScript, Python, PHP, Kotlin, Java, Go, C#, Rust, Dart, Ruby, Swift, C and C++. Languages it calls "not covered", and imports it couldn't find, need reading by hand. It stops because there is no such code? Read by hand and say in the report that nothing was counted.
 
 **Then find the real rule.** Name the style the code follows, not the one the docs claim: by feature, by layer, core with adapters around it, or none. Check it on three real cases:
 - Does any business rule import the database, the web framework or a vendor's library?

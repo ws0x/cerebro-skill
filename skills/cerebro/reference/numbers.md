@@ -41,6 +41,6 @@ Rough times: memory 0.0001 ms, same data centre 0.5 ms, across the world 150 ms.
 ## Can't be had
 
 - Under 100 ms while waiting for another continent.
-- Always available **and** always exact when the network splits. Choose for each promise: money, stock and identity refuse, content shows an older copy.
+- Always available **and** always exact when the network splits. Choose for each promise. For money, stock and sign-in, refuse the request. For content, show an older copy.
 - Exactly one delivery. Only "at least once" plus ignoring repeats.
 - A queue that fixes a system that is too slow. It only hides it for a while.

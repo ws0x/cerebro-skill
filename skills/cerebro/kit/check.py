@@ -18,8 +18,8 @@ def cross(p,q,r,s):
     return (p[0]+t*a,p[1]+t*b) if 1/m<t<1-1/m and 1/k<u<1-1/k else None
 for f in sys.argv[1:]:
     E=json.load(open(f,encoding="utf8"))["elements"];n=0
-    ids={e["id"] for e in E};assert len(ids)==len(E)
-    ix=[e["index"] for e in E];assert ix==sorted(ix) and len(set(ix))==len(ix)
+    ids={e["id"] for e in E};ix=[e["index"] for e in E]
+    if len(ids)!=len(E) or ix!=sorted(ix) or len(set(ix))!=len(ix): print("  ! two elements share an id or a place in the order. Draw it again with the kit");bad+=1;continue
     cards=[e for e in E if e["type"] in("rectangle","diamond") and e["opacity"]==100 and e["width"]>120 and e["height"]>40]
     T=[e for e in E if e["type"]=="text"]
     def p(*a):
@@ -38,8 +38,11 @@ for f in sys.argv[1:]:
                 if hits(x1,y1,x2,y2,c["x"]+2,c["y"]+2,c["x"]+c["width"]-2,c["y"]+c["height"]-2): p("arrow",ends(a),"crosses card",name(c))
             for t in T:
                 if hits(x1,y1,x2,y2,t["x"],t["y"]+3,t["x"]+t["width"],t["y"]+t["height"]-3): p("arrow",ends(a),"crosses text",where(t))
-        for k in("startBinding","endBinding"):
-            if a[k]: assert a[k]["elementId"] in ids
+        for k,(x,y) in(("startBinding",P[0]),("endBinding",P[-1])):
+            c=next((c for c in cards if a[k] and c["id"]==a[k]["elementId"]),None)
+            if a[k] and a[k]["elementId"] not in ids: p("arrow",ends(a),"is tied to a card that is not there")
+            # an arrow that floats beside its card says something else than its proof
+            if c and c["type"]=="rectangle" and max(c["x"]-x,x-c["x"]-c["width"],c["y"]-y,y-c["y"]-c["height"])>10: p("arrow",ends(a),"doesn't touch card",name(c),"| join them with d.link or d.route")
     for i,t in enumerate(T):
         for c in cards:
             if c["x"]<=t["x"]+t["width"]/2<=c["x"]+c["width"] and c["y"]<=t["y"]+t["height"]/2<=c["y"]+c["height"]:
@@ -65,9 +68,21 @@ for f in sys.argv[1:]:
                 if t["fontSize"]==15 and t["text"].count("\n")>2: print("  ~ more than 3 lines in",nm(a))
         for z in Z:
             if near(a,z,0) and not(z["x"]<=a["x"]-15 and z["x"]+z["width"]>=a["x"]+a["width"]+15 and z["y"]+z["height"]>=a["y"]+a["height"]+15): p("card leaves its zone",nm(a))
+        if a["x"]<-40 or a["x"]+a["width"]>1600: p("card lies outside the page, which is 1560 wide",nm(a))
+    for i,a in enumerate(Z):
+        for b in Z[i+1:]:
+            x=min(a["x"]+a["width"],b["x"]+b["width"])-max(a["x"],b["x"]);y=min(a["y"]+a["height"],b["y"]+b["height"])-max(a["y"],b["y"])
+            if x>1 and y>1 and not any(o["x"]<=i_["x"]+1 and o["y"]<=i_["y"]+1 and o["x"]+o["width"]>=i_["x"]+i_["width"]-1 and o["y"]+o["height"]>=i_["y"]+i_["height"]-1 for o,i_ in((a,b),(b,a))): p("zones overlap at",round(max(a["x"],b["x"])),round(max(a["y"],b["y"])))
+    steps={}
+    for c in H:
+        for t in T:
+            if t["fontSize"]==14 and t["text"].isdigit() and set(t["groupIds"])&set(c["groupIds"]): steps.setdefault(int(t["text"]),set()).add(c["id"])
+    joined={frozenset((a["startBinding"]["elementId"],a["endBinding"]["elementId"])) for a in E if a["type"]=="arrow" and a["startBinding"] and a["endBinding"]}
+    gaps=[f"{n} and {n+1}" for n in sorted(steps) if n+1 in steps and joined and not any(frozenset((x,y)) in joined for x in steps[n] for y in steps[n+1])]
+    if gaps: print("  ~ no arrow between steps",", ".join(gaps[:6]))
     for t in T:
         for z in Z:
-            if z["x"]<=t["x"]<z["x"]+z["width"]<t["x"]+t["width"] and z["y"]<t["y"]+t["height"]/2<z["y"]+z["height"]: p("text leaves its zone",repr(t["text"][:40]))
+            if (z["x"]<=t["x"]<z["x"]+z["width"]<t["x"]+t["width"] or t["x"]<z["x"]<t["x"]+t["width"]<=z["x"]+z["width"]) and z["y"]<t["y"]+t["height"]/2<z["y"]+z["height"]: p("text leaves its zone",repr(t["text"][:40]))
     G=[(i,q,r) for i,P in enumerate(A) for q,r in zip(P,P[1:])]
     for m,(i,q,r) in enumerate(G):
         for j,s,t in G[m+1:]:

@@ -16,10 +16,10 @@ Do the rough numbers from [numbers.md](../reference/numbers.md) first. If a numb
    - the 2 or 3 main actions, and what is out of scope
    - the promises that must never break
    - users, peak, growth, data size
-   - the three qualities that matter most: more than three is none
+   - the three qualities that matter most, such as speed, cost or safety. Not more than three
    - team, money, deadline
 3. **Data first.** For each main record: who owns it, its key, who may write, what happens when two write at once, when it counts as saved, how it is deleted.
-4. **The simplest thing that works.** Add a second or third option only if it survives the numbers **and** differs in something that matters. The rest get one line: "no queue: 3 orders a minute". Never invent a rival to fill the page.
+4. **The simplest thing that works.** For rewrite, replace or buy, "keep it and fix the worst part" is always one of the options. Moving? List what the old one does today, also what nobody asked for, from `product` or `leads.py`. Add a second or third option only if it survives the numbers **and** differs in something that matters. The rest get one line: "no queue: 3 orders a minute". Never invent a rival to fill the page.
 5. **Test each option** in this design's own words: sent twice, everyone at once, the outside service slow and not dead, the network cut after the payment, an old app version, a wrong delete, one step back during the release. What breaks first?
 6. **Choose one.** The reason is a number, a promise or a failure. "Cleaner", "modern" and your own scores are not reasons. Say what would change your mind.
 

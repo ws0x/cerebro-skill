@@ -379,7 +379,7 @@ def behind(code, note, p, drawn):
         for e in els:
             for g in (e["groupIds"] if e["type"] == "text" else []):
                 if g in box and e["fontSize"] == 18:
-                    titles[g] = " ".join(e["text"].split())
+                    titles[g] = " ".join(((e.get("customData") or {}).get("title") or e["text"]).split())
                 elif g in box and e["fontSize"] == 14:
                     tags[g] = re.findall(rf"\b(?:{kinds})\d+\b", e["text"])
         for g, found in tags.items():
@@ -683,6 +683,8 @@ def main():
     code = s.find(known, root, repo)
     if not code:
         sys.exit("STOP: this project has no code yet. Run project.py new first.")
+    if args[:1] == ["save"]:
+        s.my_turn()
     note, was = known[code], s.blueprint(code)
     allow = []
     while args[:1] == ["save"] and "--allow" in args[:-1]:
