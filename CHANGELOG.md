@@ -2,6 +2,13 @@
 
 ## Unreleased
 
+**New mode `next`**, 19 in all
+- *What should I do now?* gets at most three answers, from all your projects together: what to do, why now, who has to do it and the first step
+- A script puts saved findings, decisions and tickets in one order: what is being lost, what is broken, the rest of "fix now", what waits for you, then plans. Each candidate is checked again on the day before it is named
+- The same cause in several projects, such as one unpaid bill, is shown as one thing
+- It counts work that only this computer has: changed files and commits that no server holds
+- "Not now" hides one until a day you name. A finished project is left out, and a paused one only shows what is being lost
+
 **Problems are remembered**
 - A red card in a drawing is now either a saved finding or a normal way to fail. Until you say which, the drawing isn't saved. Before, most problems were drawn once and forgotten
 - Seven new kinds of findings about how a project lives today: not in Git, only one copy, broken now, nobody is told, one keyholder, runs out, known hole. What exists only once is always "fix now"

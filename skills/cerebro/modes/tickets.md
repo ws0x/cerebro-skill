@@ -1,6 +1,6 @@
 # Tickets
 
-**Answers:** what should be done next, in which small pieces, and where does each one stand?
+**Answers:** what work is left, in which small pieces, and where does each one stand? "What should I do now?" is `next`.
 
 It draws nothing. It turns what Cerebro already knows into tickets in Linear, or another tool you have a connection to. `tickets.py` checks and remembers. You read the tool and make the calls.
 

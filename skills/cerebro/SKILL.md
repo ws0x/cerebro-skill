@@ -1,6 +1,6 @@
 ---
 name: cerebro
-description: Understand, judge or design a software project as hand-drawn Excalidraw diagrams with proof for every box. Use when the user types /cerebro, or asks to draw or map how a project works (architecture, code structure, request journey, data, security, speed, business flow, deployment, a pull request), to audit its design for weak points, to choose how to build, split or scale something, or plan a project before it has code. Also to update a diagram such as ABC-02, or turn findings and plans into Linear tickets. Not for charts of numbers, code-level bugs, or other apps named Cerebro.
+description: Understand, judge or design a software project as hand-drawn Excalidraw diagrams with proof for every box. Use when the user types /cerebro, or asks to draw or map how a project works (architecture, code structure, request journey, data, security, speed, business, deployment, a pull request), to audit its design for weak points, to choose how to build, split or scale something, or plan a project before it has code. Also to update a diagram such as ABC-02, turn findings into Linear tickets, or say what to do next. Not for charts of numbers, code-level bugs, or other apps named Cerebro.
 argument-hint: "[mode | all | refresh | list] [what to focus on]"
 ---
 
@@ -31,7 +31,7 @@ It prints the project's code, its diagrams and which may be out of date, and the
 | | Mode | Question it answers |
 |---|---|---|
 | **Understand** | [architecture](modes/architecture.md) | What are the parts and how do they talk? |
-| | [structure](modes/structure.md) | How is the code divided, and what depends on what? |
+| | [structure](modes/structure.md) | How is the code divided, and how should it be? |
 | | [lifecycle](modes/lifecycle.md) | What happens from a click to the answer, and when it fails? Also the hard part: the feature that makes this project risky |
 | | [data](modes/data.md) | Where does data live, who reads it, how long is it kept? |
 | | [operations](modes/operations.md) | How does it go live, stay up and recover? |
@@ -47,9 +47,10 @@ It prints the project's code, its diagrams and which may be out of date, and the
 | | [incident](modes/incident.md) | What went wrong, and why did nothing stop it? |
 | **Decide** | [design](modes/design.md) | How should we build or change this, and why? |
 | | [blueprint](modes/blueprint.md) | What are we going to build, for whom, in which order? |
-| | [tickets](modes/tickets.md) | What is next, in small pieces, and where does each stand? Draws nothing: skip steps 3 to 6 |
+| | [tickets](modes/tickets.md) | What work is left, in small pieces, and where does each stand? |
+| | [next](modes/next.md) | What should I do now, in all my projects? |
 
-How the code should be divided is `structure` too.
+`tickets` and `next` draw nothing: skip steps 3 to 6, for `next` step 1 too.
 
 - **Nothing asked:** no code yet? Suggest `blueprint`. Otherwise look at the project, suggest the 2 to 4 diagrams worth having with one reason each, and wait for a pick.
 - **`all`:** every Understand mode with something real to show, except `change` and `impact`.
@@ -60,7 +61,7 @@ How the code should be divided is `structure` too.
 - **A small question** with a short answer gets the short answer. Offer the diagram.
 - **A diagram for this question exists:** update it under its own number. Copy its `ABC-NN.py` and `ABC-NN.md` from the proof folder to `TEMP`, read both, and change only what is no longer true, so the layout stays. Line numbers move: `proof.py TEMP/ABC-NN.md --move` corrects them.
 
-**The modes build on each other:** understand, judge, decide, check the change, refresh. Reuse before you read again:
+**Reuse before you read again:**
 
 | Before | Take from |
 |---|---|
