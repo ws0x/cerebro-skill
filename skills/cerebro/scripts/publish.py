@@ -365,8 +365,8 @@ def main():
     if s.find(known, root, repo) != a.code:
         sys.exit(f"NOT SAVED: {a.code} is another project. Run this from inside {known[a.code]['folder']}.")
     note = known[a.code]
-    if a.mode == "tickets":
-        sys.exit("NOT SAVED: tickets draws nothing. Use tickets.py")
+    if a.mode in ("tickets", "next"):
+        sys.exit(f"NOT SAVED: {a.mode} draws nothing. Use {a.mode}.py")
     if a.mode not in s.MODES:
         sys.exit(f"NOT SAVED: '{a.mode}' is not a mode." + (f" Did you mean {near[0]}?" if (near := s.close(a.mode, s.MODES)) else "") + " The modes are: " + ", ".join(s.MODES))
     if not re.fullmatch(r"\d{2,}", a.number):

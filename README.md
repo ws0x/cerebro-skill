@@ -2,14 +2,14 @@
 
 <p align="center">
 <a href="https://github.com/ws0x/cerebro-skill/actions/workflows/test.yml"><img src="https://github.com/ws0x/cerebro-skill/actions/workflows/test.yml/badge.svg?branch=main" alt="Tests"></a>
-<img src="https://img.shields.io/badge/modes-18-8b5cf6" alt="18 modes">
+<img src="https://img.shields.io/badge/modes-19-8b5cf6" alt="19 modes">
 <img src="https://img.shields.io/badge/packages_to_install-0-22c55e" alt="No packages to install">
 <img src="https://img.shields.io/badge/Windows_%7C_macOS_%7C_Linux-tested-4a9eed" alt="Tested on Windows, macOS and Linux">
 <a href="LICENSE"><img src="https://img.shields.io/badge/licence-MIT-f59e0b" alt="MIT licence"></a>
 </p>
 
 <p align="center">
-<a href="#install-it">Install</a> · <a href="#from-an-idea-to-a-well-built-project">The whole path</a> · <a href="#the-18-modes">18 modes</a> · <a href="#why-you-can-trust-a-box">Trust</a> · <a href="#questions">Questions</a> · <a href="CHANGELOG.md">What is new</a>
+<a href="#install-it">Install</a> · <a href="#from-an-idea-to-a-well-built-project">The whole path</a> · <a href="#the-19-modes">19 modes</a> · <a href="#why-you-can-trust-a-box">Trust</a> · <a href="#questions">Questions</a> · <a href="CHANGELOG.md">What is new</a>
 </p>
 
 Cerebro is a skill for [Claude Code](https://claude.com/claude-code), and it works in Codex and Google Antigravity too. Say what you want to know, or what you want to build, in plain words. It answers with real, editable [Excalidraw](https://excalidraw.com) drawings, and it says where every box comes from.
@@ -219,6 +219,15 @@ Findings are remembered, also the problems Cerebro notices while it draws someth
 
 A decision is saved with 3 to 7 checks. After building, each one is answered with a line of code, or named as missing.
 
+## Know what to do next
+
+| Say | You get |
+|---|---|
+| *What should I do now?* | `next`: at most three things from all your projects, each with the reason, who has to do it and the first step |
+| *Not now, ask me again in February* | It stays off the list until that day, with your reason |
+
+It reads what Cerebro saved: findings, decisions and tickets. Lost work and broken things come first, and one act that helps several projects counts once. Each one is checked again on the day, because a saved problem may be fixed already. It also tells you about work that only your computer has. It starts nothing by itself.
+
 ## Turn it into tickets
 
 | Say | You get |
@@ -249,7 +258,7 @@ You can start at any row. Nothing before it is required.
 
 *Cerebro drew this map of itself. [Open the editable file](docs/mode-map.excalidraw) at excalidraw.com.*
 
-## The 18 modes
+## The 19 modes
 
 You don't have to remember them. Plain words are enough, and a small question gets a short answer instead of a drawing.
 
@@ -285,14 +294,15 @@ You don't have to remember them. Plain words are enough, and a small question ge
 </details>
 
 <details>
-<summary><b>🟡 Decide</b>: 3 modes</summary>
+<summary><b>🟡 Decide</b>: 4 modes</summary>
 <br>
 
 | Mode | Question | What it draws |
 |---|---|---|
 | `design` | How should we build this, and why? | Options side by side, one suggestion, and what would change it |
 | `blueprint` | What are we going to build, for whom, in which order? | Up to six sides of a project before it has code, then a task list |
-| `tickets` | What is next, in small pieces, and where does each stand? | Nothing. It makes tickets in Linear or another tool, after your yes |
+| `tickets` | What work is left, in small pieces, and where does each stand? | Nothing. It makes tickets in Linear or another tool, after your yes |
+| `next` | What should I do now, in all my projects? | Nothing. It names at most three things, checked today, and why those |
 </details>
 
 <details>
@@ -306,6 +316,7 @@ You don't have to remember them. Plain words are enough, and a small question ge
 | `/cerebro all` | Every "understand" mode with something real to show, except `change` and `impact` |
 | `/cerebro list` | Your drawings, and which may be out of date |
 | `/cerebro refresh` | Only the drawings your code has outgrown |
+| `/cerebro next` | At most three things worth doing now, from all your projects |
 | `/cerebro tickets` | What has no ticket yet, then small tickets for your yes |
 | *Which tickets are really done?* | Your tickets next to the commits and the proof |
 | *Bring back the last version of ABC-05* | The drawing, its proof and its notes, as before the last save |

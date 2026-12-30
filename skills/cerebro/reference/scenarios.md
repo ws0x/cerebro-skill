@@ -28,6 +28,8 @@ Match what the person will do with the answer. When two fit, draw the first and 
 | I have an idea for an app | `blueprint` | `design` answers one question about how to build |
 | Put these findings in Linear | `tickets` | `audit` finds them, and stops at a list |
 | Which of our tickets are really done? | `tickets`, sync | a refresh compares drawings with the code, not tickets |
+| What should I do now? What matters most this week? | `next`, all projects | `tickets` cuts the work of one project |
+| What is left to do in this project? | `tickets` | `next` picks three things and stops |
 | Write the task list for the plan | `blueprint`, its task list | `tickets` is for a team that works from a tool |
 
 ## By who asks
