@@ -2,6 +2,9 @@
 
 ## Unreleased
 
+**Archived projects stay taken**
+- The Cerebro app puts an archived project in `_Archive/Projects`, where `/cerebro` did not look. A new project could get its code, and an old link then opened the wrong diagram. Now the code and the diagram numbers stay taken
+
 **New mode `next`**, 19 in all
 - *What should I do now?* gets at most three answers, from all your projects together: what to do, why now, who has to do it and the first step
 - A script puts saved findings, decisions and tickets in one order: what is being lost, what is broken, the rest of "fix now", what waits for you, then plans. Each candidate is checked again on the day before it is named
