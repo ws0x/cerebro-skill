@@ -206,7 +206,7 @@ The steps are easy to guess. The three cases at the bottom, when you hear nothin
 | *Would our tests notice?* | `tests`: each promise, and the test that protects it. Green needs a line in a test that is switched on |
 | *Why did orders stop on Friday?* | `incident`: the times, the cause, and why nothing stopped it |
 
-Findings are remembered. A weak point you accepted isn't raised again as new.
+Findings are remembered, also the problems Cerebro notices while it draws something else: no backup, work that isn't in Git, a page that is down. A weak point you accepted isn't raised again as new.
 
 ## Choose, build and check a change
 
@@ -215,7 +215,7 @@ Findings are remembered. A weak point you accepted isn't raised again as new.
 | *What breaks if I remove this table?* | `impact`: everything that uses it, and the safe order. A file that imports it and is forgotten stops the save |
 | *Should we add a queue?* | `design`: options side by side with rough numbers, one suggestion, and what would change it |
 | *What does this pull request change?* | `change`: one picture with new, changed and removed parts |
-| `/cerebro refresh` | Only the drawings your code has outgrown |
+| `/cerebro refresh` | Only the drawings your code has outgrown, with the cards to read again |
 
 A decision is saved with 3 to 7 checks. After building, each one is answered with a line of code, or named as missing.
 

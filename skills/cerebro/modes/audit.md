@@ -7,7 +7,7 @@ Reports only. It changes nothing and it is not a code review.
 Read [debt.md](../reference/debt.md), and the part of [systems.md](../reference/systems.md) for what this project does, such as payments or approvals. Keep the steps apart: whoever finds a problem is a poor judge of it.
 
 1. **Facts.** `findings.py` for what was decided before, `facts.py` for the code, then decision records, schema, outside calls, error logs. List the project's promises: rules, targets, guarantees, words on the screen. No opinions yet.
-2. **Find.** One group of debt.md at a time. Note kind, parts and `file:line`. Don't re-read the old findings while you look, or you will only find those again.
+2. **Find.** One group of debt.md at a time, `running` too. Note kind, parts and `file:line`. Don't re-read the old findings while you look, or you will only find those again.
 3. **Try to kill each one.** Start again from the claim alone:
    - *Real?* Open the lines. Do they say that? If not, delete it.
    - *Decided already?* A record, comment or the user accepts it: delete it.

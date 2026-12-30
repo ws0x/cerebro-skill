@@ -1,7 +1,7 @@
 """The list of weak points in a project's design. It lives beside the diagrams and remembers what the user decided.
 
 python -I findings.py                              the open findings, worst first
-python -I findings.py add audit.json               save one audit
+python -I findings.py add audit.json               save one audit, or what you noticed while drawing
 python -I findings.py accept ID "why it is fine"   only after the user said so
 python -I findings.py fixed ID "src/pay.ts:40 checks it now"      or "commit 1a2b3c4", or what you tried and the day
 
@@ -9,7 +9,9 @@ audit.json: {"checked": ["ownership", ...], "unknown": ["what could not be check
   {"kind": "two-writers", "parts": ["Orders API", "Import job"], "title": "...", "evidence": "file:line, file:line",
    "breaks": "the promise it breaks, or empty", "main_path": true, "loses_data": false, "objection": "best argument against it", "fix": "..."}]}
 
-The level is looked up, never chosen. Data lost for good is always "fix now". The same kind on the same parts is the same finding in every audit.
+While drawing 05, write "diagram": "05" instead of "checked" and "unknown": nobody looked at a whole group.
+
+The level is looked up, never chosen. Data lost for good is always "fix now", and so is work that exists only once. The same kind on the same parts is the same finding in every audit.
 Evidence is checked like proof in a diagram. When its lines change later, the finding is marked, so you look whether it is fixed.
 """
 import datetime
@@ -23,6 +25,7 @@ sys.path.insert(0, str(pathlib.Path(__file__).resolve().parent))
 import shared as s  # noqa: E402
 
 LEVEL = {(True, True): "1 fix now", (True, False): "2 plan it", (False, True): "3 fix while you are there", (False, False): "4 just note it"}
+ONCE = ("no-history", "one-copy")  # one bad day and it is gone
 GUIDE = pathlib.Path(__file__).resolve().parent.parent / "reference" / "debt.md"
 
 
@@ -43,7 +46,7 @@ def identity(kind, parts):
 
 
 def level(f):
-    lost = f.get("loses_data", False)
+    lost = f.get("loses_data", False) or f["kind"] in ONCE
     return LEVEL[bool(f["breaks"].strip()) or lost, f["main_path"] or lost]
 
 
@@ -57,7 +60,11 @@ def check(audit, known, old, root, names):
         return ["the file must hold an object with a list called findings"]
     wrong, groups, seen = [], set(known.values()), set()
     checked = audit.get("checked")
-    if not isinstance(checked, list) or not checked or not all(isinstance(c, str) for c in checked) or set(checked) - groups:
+    if "diagram" in audit:
+        if not re.fullmatch(r"\d{2,}", str(audit["diagram"])) or checked is not None:
+            wrong.append("'diagram' is the number of the drawing, such as \"05\", and stands instead of 'checked'")
+        checked = []
+    elif not isinstance(checked, list) or not checked or not all(isinstance(c, str) for c in checked) or set(checked) - groups:
         wrong.append(f"'checked' must name the groups you looked at: {', '.join(sorted(groups))}")
         checked = []
     if not isinstance(audit.get("unknown", []), list):
@@ -136,15 +143,18 @@ def main():
             found.add(i)
             was = old.get(i, {})
             keep = {k: f[k] for k in ("kind", "parts", "title", "evidence", "breaks", "main_path", "objection", "fix")} | {"loses_data": f.get("loses_data", False)}
+            if seen := f"{code}-{audit['diagram']}" if "diagram" in audit else was.get("diagram"):
+                keep["diagram"] = seen
             old[i] = keep | {"level": level(f), "first": was.get("first", today), "last": today,
                              "status": was.get("status", "open"), "why": was.get("why", "")}
             if was.get("status") == "fixed":
                 old[i] |= {"status": "open", "why": f"came back. It was marked fixed: {was['why']}"}
-        for i, f in old.items():
+        for i, f in old.items() if "checked" in audit else ():
             if i not in found and f["status"] == "open" and kinds().get(f["kind"]) in audit["checked"]:
                 print(f"Not seen this time, still open: {i}. Look at it before you call it fixed.")
         s.write(kept, json.dumps(codes | {identity(f["kind"], f["parts"]): s.quotes(root, f"- x => {f['evidence']}") for f in audit["findings"]}))
-        book["audits"].append({"date": today, "commit": s.git("rev-parse", "HEAD", cwd=root), "checked": audit["checked"], "unknown": audit.get("unknown", [])})
+        if "checked" in audit:
+            book["audits"].append({"date": today, "commit": s.git("rev-parse", "HEAD", cwd=root), "checked": audit["checked"], "unknown": audit.get("unknown", [])})
         s.write(path, json.dumps(book, ensure_ascii=False, indent=1) + "\n")
     elif args[:1] in (["accept"], ["fixed"]) and len(args) == 3 and args[2].strip():
         if args[1] not in old:

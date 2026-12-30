@@ -190,6 +190,7 @@ def no_command(elements, root):
 
 
 GREEN, RED = kit.C["green"][0], kit.C["red"][2]
+PROBLEMS = ("architecture", "structure", "lifecycle", "data", "operations", "business", "product", "security", "performance")  # in the others red has its own meaning, or argues
 # where a test begins, and what switches it off (read with the words in quotes taken out)
 BEGIN = re.compile(r"""^\s*(?:(?:x|f)?(?:it|test|describe|context|scenario)\b(?!\.(?:setTimeout|slow|info|step|use|extend|before|after|expect|configure)|\.(?:skip|fixme|fail)\(\s*[^\s'"`])[\w.]*\s*(?:\(|['"`])|(?:async\s+)?def\s+test|func\s+(?:\([^)]*\)\s*)?Test|func\s+test|(?:public\s+)?function\s+(?:test|it_)|@(?:Parameterized|Repeated)?Test\b|\[(?:Fact|Theory|Test|TestMethod|TestCase)|\#\[(?:[\w\\]+(?:::|\\))?[Tt]est\b|testWidgets?\(|TEST(?:_F|_P)?\(|class\s+\w*Test)""")
 OFF = re.compile(r"""^\s*(?:(?:x(?:it|test|describe|context)|(?:it|test|describe|context|suite)(?:\.\w+)*\.(?:skip|todo|fixme|failing)(?:\.\w+)*\s*(?=\(\s*(?:""|\)|\[|$|true\b)|\(.*(?:=>|\bfunction\b)|""|`))|(?:(?:return|throw|try|await)\s+)*(?:(?:t|b|this|self|pytest|\$this|self::|XCT)?(?:\.|->)?(?:skip|pending|Skip|Skipf|SkipNow|skipTest|markTestSkipped|markTestIncomplete)|GTEST_SKIP)\s*(?:\(|""|$)|@(?:pytest\.)?mark\.(?:skip|xfail)\b|@(?:unittest\.)?(?:skip\b|expectedFailure)|@(?:Disabled|Ignore)\b|\#\[ignore)|\[Ignore|\bSkip\s*=\s*""|\b(?:skip|pending):\s*(?:true|"")""")
@@ -258,10 +259,34 @@ CI = re.compile(r"(^|/)(\.github/workflows/.*\.ya?ml|\.gitlab-ci\.yml|azure-pipe
 CHECKS = re.compile(r"(?i)assert|expect|should|verify|check|equal|raises|throws|snapshot|\bt\.(?:error|fatal|fail|is|true|deep)|\bmust|match|contain|[!=]=")
 
 
+def coloured(elements, colour):
+    """[(title, dashed?)] of the cards in this colour."""
+    boxes = s.boxes(elements)
+    return [(s.title(e), boxes[g]["strokeStyle"] == "dashed") for e in elements if e["type"] == "text" and e["fontSize"] == 18 for g in e["groupIds"] if g in boxes and boxes[g]["strokeColor"] == colour]
+
+
 def green(elements):
     """Titles of the solid green cards."""
-    boxes = s.boxes(elements)
-    return [s.title(e) for e in elements if e["type"] == "text" and e["fontSize"] == 18 for g in e["groupIds"] if g in boxes and boxes[g]["strokeColor"] == GREEN and boxes[g]["strokeStyle"] == "solid"]
+    return [t for t, dashed in coloured(elements, GREEN) if not dashed]
+
+
+def unsettled(elements, proof, proof_text, book):
+    """Red cards that nobody will remember: neither a saved finding, nor said to be normal. What isn't confirmed yet is neither."""
+    said, red = s.red_cards(proof_text), [t for t, _ in coloured(elements, kit.C["red"][0]) if not s.OPEN.match(proof.get(t, ""))]
+    wrong = []
+    if lost := [t for t in dict.fromkeys(red) if t not in said]:
+        wrong.append("a red card is a problem somebody must hear about, or a normal way to fail. Which one are these: " + ", ".join(f"'{t}'" for t in lost)
+                     + "? Save a problem with findings.py add, then write below the proof, under '## Red cards': - Card title | ID of the finding. Else: - Card title | normal: why nobody has to act")
+    for t, what in said.items():
+        if t not in red:
+            wrong.append(f"'{t}' stands under '## Red cards', and no red card that needs it has that title" + (f". Is it '{near[0]}'?" if (near := s.close(t, set(red) - set(said))) else ""))
+        elif m := re.match(r"normal\s*:\s*(.*)", what, re.I):
+            wrong += [f"'{t}': say in a few words why it is normal"] if len(m.group(1).split()) < 3 else []
+        elif what not in book:
+            wrong.append(f"'{t}': there is no finding called '{what}'" + (f". Is it {near[0]}?" if (near := s.close(what, book)) else ". findings.py lists them"))
+        elif book[what]["status"] == "fixed":
+            wrong.append(f"'{t}': {what} is marked fixed. Take the card out, or save the finding again if it came back")
+    return wrong
 
 
 def not_protected(elements, proof, root):
@@ -399,6 +424,8 @@ def main():
         wrong += s.unsaid(proof, plan) if plan else ["the plan behind this blueprint is not saved yet. Save it with blueprint.py first"]
     elif a.mode == "design" and plan.get("decision") == a.number:  # the architecture side of the same plan
         wrong += s.unsaid(proof, plan)
+    if a.mode in PROBLEMS:
+        wrong += unsettled(elements, proof, proof_text, s.findings(a.code)["findings"])
     old = stale(a.code, a.number, recorded, root, proof_text, elements)
     if (moved := [f"'{t}': {at} is at line {to[0]} now" for t, at, to in old if to]) and not a.read_again:
         wrong.append("the code moved under this proof. Run proof.py on your copy with --move, then look at each line again: " + "; ".join(moved[:6]) + (f" and {len(moved) - 6} more" if len(moved) > 6 else "")

@@ -225,7 +225,7 @@ for n, d in sorted(note["diagrams"].items()):
     if n in there and (was := proof.with_name(f"{code}-{n}.shape.json")).is_file() and (did := changed_by_hand(was, s.DIAGRAMS / there[n])):
         by_hand.append(f"By hand: the user changed {code}-{n}: {'; '.join(did[:4])}{' ...' if len(did) > 4 else ''}")
     known = proof.read_text(encoding="utf-8") if proof.is_file() else ""
-    print(f"  {there.pop(n, d['name'] + '  (file is gone)')} | {d['mode']} | {d['date']}{', still right on ' + d['right'] if d.get('right') else ''} | commit {d['commit'][:7] or 'none'} | {s.outdated(root, d, known)}")
+    print(f"  {there.pop(n, d['name'] + '  (file is gone)')} | {d['mode']} | {d['date']}{', still right on ' + d['right'] if d.get('right') else ''} | commit {d['commit'][:7] or 'none'} | {s.outdated(root, d, known, lambda: s.kept_lines(code, n, d, root))}")
 for line in by_hand:
     print(line)
 for name in there.values():

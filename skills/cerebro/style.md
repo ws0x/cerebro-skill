@@ -34,6 +34,18 @@ blue = people and clients, purple = logic, green = data and files, orange = outs
 
 `audit` and `security` judge, so their colours do too: red = fix now, orange = plan it, grey = small or a neutral part, green = solid. End those with `d.key(y, judge=True)`. `tests` and `incident` judge in their own words: `d.key(y, means={"green": "Protected", "yellow": "Only partly", "red": "Nobody would notice"})`.
 
+## A red card is a problem, or a normal way to fail
+
+Save each problem first, with `findings.py add`: its first lines show the form, and [debt.md](reference/debt.md) has the kinds. Then end the proof file with what each red card is:
+
+```
+## Red cards
+- No automatic backup | one-copy--database
+- Wrong password; Link too old | normal: the user is told and can try again
+```
+
+Dashed ones that are `not confirmed:` or `planned:` need no line. The save asks for this in the modes that show how things are today. Name a security gap in general words, as in the drawing.
+
 ## Words
 
 - Short and simple. A card has a title and at most 3 short lines. Use the project's real names.

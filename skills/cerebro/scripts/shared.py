@@ -536,8 +536,28 @@ def sources(root, proof_text, mode=""):
     return plan | {"sources": sorted(files), "marks": {f: meaning(f, (root / f).read_bytes()) for f in sorted(files)}, "folders": sorted(folders), "inside": inside(root, folders, files), "beside": beside, "seen": listing(root, sorted(folders), beside)}
 
 
-def outdated(root, diagram, proof_text=""):
-    """Did something behind this diagram change since it was drawn? A reason to look, not proof of an error."""
+def touched(root, proof_text, saved, changed):
+    """The cards to read again after these files changed: the lines they name, or the line right beside those, are not what they were.
+    A card that names no line of a changed file, or whose lines nobody kept, is always one of them."""
+    kept, same, out = {f: c.split(" ") for f, c in saved.get("files", {}).items() if f in changed}, {}, []
+    for f, old in kept.items():
+        same[f] = aligned(old, list(map(thumb, rows((root / f).read_bytes()))) if (root / f).is_file() else [])
+    written = {flat(t): t.strip() for t in (line.lstrip("-* ").partition("=>")[0] for line in proof_text.splitlines() if "=>" in line)}
+
+    def still(f, a, b):
+        to = [same[f].get(n) for n in range(max(a - 2, 0), min(b + 1, len(kept[f])))]
+        return None not in to and to == list(range(to[0], to[0] + len(to)))
+    for title, proof in read_proof(proof_text).items():
+        named = {re.sub(r":\d+(?:-\d+)?$", "", bare(w)) for w in words(tidy(proof))}
+        held = {(f, a, b) for f, a, b in saved.get("places", {}).get(title, [])}
+        if any(not (said := spans(proof, f)) or f not in kept or any((f, a, b) not in held or not still(f, a, b) for a, b in said) for f in named & set(changed)):
+            out.append(written.get(title, title))
+    return out
+
+
+def outdated(root, diagram, proof_text="", lines=dict):
+    """Did something behind this diagram change since it was drawn? A reason to look, not proof of an error.
+    lines() gives what kept_lines() kept. Without it every card of a changed file counts."""
     if diagram.get("mode") in SNAPSHOTS:
         return SNAPSHOTS[diagram["mode"]]
     files, marks, commit = diagram.get("sources") or [], diagram.get("marks"), diagram.get("commit")
@@ -556,14 +576,17 @@ def outdated(root, diagram, proof_text=""):
         diagram = diagram | {"folders": was["folders"], "beside": was["beside"], "seen": [n for n in then if near(n, tuple(was["folders"]), was["beside"])]}
     if not files and not diagram.get("folders"):
         return "can't tell if it is current"
-    changed = [f + ("" if (root / f).is_file() else " (gone)") for f, m in marks.items() if not (root / f).is_file() or meaning(f, (root / f).read_bytes()) != m]
+    differ = [f for f, m in marks.items() if not (root / f).is_file() or meaning(f, (root / f).read_bytes()) != m]
+    changed = [f + ("" if (root / f).is_file() else " (gone)") for f in differ]
+    cards = touched(root, proof_text, lines(), differ) if differ else []
     folders, beside, seen = diagram.get("folders") or [], diagram.get("beside") or [], set(diagram.get("seen") or [])
     kinds = {pathlib.PurePosixPath(f).suffix for f in files}
     new = [n for n in listing(root, folders, beside) if n not in seen and not NOISE.search(n)]
     drawn = [n for n in new if folders and n.startswith(tuple(folders))]
     lost = [n for n in sorted(seen) if folders and n.startswith(tuple(folders)) and not (root / n).is_file() and n not in marks and not NOISE.search(n)]
     some = lambda names: ", ".join(names[:4]) + (" ..." if len(names) > 4 else "")  # noqa: E731
-    look = [f"{len(changed)} of {len(files)} files changed: {some(changed)}"] if changed else []
+    read = f"cards to read, {len(cards)} of {len(read_proof(proof_text))}: " + ", ".join(cards[:8]).replace(";", ",").replace("|", "/") + (" ..." if len(cards) > 8 else "")
+    look = [f"{len(changed)} of {len(files)} files changed: {some(changed)}", read] if cards else []
     look += [f"new in a folder it shows: {some(drawn)}"] if drawn else []
     look += [f"gone from a folder it shows: {some(lost)}"] if lost else []
     if look:
@@ -571,7 +594,7 @@ def outdated(root, diagram, proof_text=""):
     aside = [n for n in new if n not in drawn and pathlib.PurePosixPath(n).suffix in kinds]
     held = diagram.get("inside") or {}
     other = sum((root / f).is_file() and meaning(f, (root / f).read_bytes()) != m for f, m in held.items())
-    state = "its files are unchanged" if files else "it names only folders"
+    state = f"the lines its cards name are unchanged, though {len(changed)} of {len(files)} files changed elsewhere: {some(changed)}" if changed else "its files are unchanged" if files else "it names only folders"
     if folders and not listing(root, folders, []):
         state = "it names only folders, and without Git their contents were not compared" if not files else state
     elif folders:
@@ -735,6 +758,13 @@ def moved_findings(root, code, book):
 def findings(code):
     """The weak points found so far, and what the user decided about them."""
     return load(NOTES / f"{code} findings.json", {"findings": {}, "audits": []})
+
+
+def red_cards(proof_text):
+    """{card: what it is}, from the lines under '## Red cards':  - No backup | one-copy--database    or  - Signed out; Too late | normal: the user is told"""
+    part = re.search(r"^## Red cards[ \t]*\n(.*?)(?=^## |\Z)", proof_text.replace("\r\n", "\n"), re.M | re.S | re.I)
+    pairs = [line.lstrip("-* ").rpartition(" | ") for line in part.group(1).splitlines() if " | " in line] if part else []
+    return {flat(t): said.strip() for titles, _, said in pairs for t in titles.split(";") if t.strip()}
 
 
 def flat(text):

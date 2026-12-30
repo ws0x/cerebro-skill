@@ -17,7 +17,7 @@ mine=T/"copy";mine.mkdir();mine=mine/"TST-03.md";mine.write_text(PROOF,"utf-8")
 c,o=run("proof.py",mine,"--move");ok("the copy gets the new numbers",c==0 and "src/pay.ts:5-7" in mine.read_text("utf-8") and "x.ts:1" in mine.read_text("utf-8"),o)
 c,o=pub("03",A+","+B,mine.read_text("utf-8"));ok("then it saves",c==0,o)
 # --- still right
-w("src/pay.ts","let a\nlet b\nlet c\n"+CODE);c,o=run("project.py");ok("marked for a look","TST-03" in o and "LOOK AGAIN" in o,o)
+w("src/pay.ts","let a\nlet b\nlet c\n"+CODE);c,o=run("project.py");ok("moved lines alone ask for nothing","TST-03" in o and "LOOK AGAIN" not in o and "changed elsewhere: src/pay.ts" in o,o)
 c,o=run("project.py","right","03");ok("moved lines can be confirmed",c==0,o);ok("with the new numbers","src/pay.ts:6-8" in kept.read_text("utf-8"),kept.read_text("utf-8"))
 c,o=run("project.py");ok("and the mark is gone","still right on" in o and "LOOK AGAIN" not in "".join(l for l in o.splitlines() if "TST-03" in l),o)
 # --- a cited line says something else
