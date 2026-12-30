@@ -1,6 +1,6 @@
 # Weak points: the closed list
 
-A finding is **a design choice that makes later change harder or riskier, and nobody wrote the cost down**. A missing feature is a wish and a wrong result is a bug: neither belongs here.
+A finding is **a design choice that makes later change harder or riskier, and nobody wrote the cost down**, or a fact from the group `running`: something about how the project lives today that can hurt people. A missing feature is a wish and one wrong result is a bug: neither belongs here.
 
 Every kind has a "not when". If it fits, there is no finding.
 
@@ -72,6 +72,22 @@ Every kind has a "not when". If it fits, there is no finding.
 | `half-moved` | The old way still runs beside the new one | The move has an end date |
 | `stale-doc` | The doc or decision record describes something else, and **the code is right** | The code is wrong: then it is another kind |
 | `dead-part` | Nothing calls it | A person, a schedule or an emergency does |
+
+### running
+
+Mostly you see these outside the code, so the evidence is what you checked and the day: "git status on this computer shows 72 changed files, 24 Dec 2026".
+
+| Kind | You see | Not when |
+|---|---|---|
+| `no-history` | The project isn't in Git, or a lot of work is on one computer only | An experiment the user would throw away |
+| `one-copy` | Data or files with no second copy anywhere you could look | It can be made again, or the user showed you the copy |
+| `broken-now` | Something people rely on doesn't work today, and you saw it fail | It is switched off on purpose, and says so |
+| `nobody-told` | It can stop, and no person would hear of it | Someone uses it so often that they notice at once |
+| `one-keyholder` | One person or account alone can sign in, pay or restore | A second way in is written down and was tried |
+| `runs-out` | A domain, certificate, trial or paused service with an end, and nobody watches the day | It renews itself, and you saw that it did |
+| `known-hole` | A version in use has a published security warning | That part never runs where others can reach it |
+
+`no-history` and `one-copy` are always "fix now". For `known-hole` name the package, not how to abuse it.
 
 ## The level
 

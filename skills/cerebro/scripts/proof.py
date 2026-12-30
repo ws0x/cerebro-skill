@@ -96,6 +96,12 @@ def main():
             print(f"  answer {n}: {' '.join(told[n - 1])}" if 1 <= n <= len(told) else f"  there is no answer {n}")
     # weak lines are shown above, each beside its card. A design may argue in red, so an unknown mode counts as one
     lacks = [w for w in publish.unproved(elements, proof, root, (drawn or {}).get("mode", "impact" if "the change" in proof else "design")) if not w.startswith("weak proof")] if elements and s.DIAGRAMS else []
+    if elements and code and (mode := (drawn or {}).get("mode")) not in set(s.MODES) - set(publish.PROBLEMS):
+        reds = publish.unsettled(elements, proof, text, s.findings(code)["findings"])
+        if mode:
+            lacks += reds
+        elif reds:  # a new drawing: only the save knows its mode
+            print("\nLOOK, unless this is a mode where red has its own meaning, such as design:\n" + "\n".join(f"- {x}" for x in reds))
     if lacks:
         print("\nSTILL TO DO:\n" + "\n".join(f"- {x}" for x in lacks))
     sys.exit(bad > 0 or bool(lacks))

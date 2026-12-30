@@ -1,5 +1,18 @@
 # Changelog
 
+## Unreleased
+
+**Problems are remembered**
+- A red card in a drawing is now either a saved finding or a normal way to fail. Until you say which, the drawing isn't saved. Before, most problems were drawn once and forgotten
+- Seven new kinds of findings about how a project lives today: not in Git, only one copy, broken now, nobody is told, one keyholder, runs out, known hole. What exists only once is always "fix now"
+- A finding remembers the drawing it was noticed in
+- Not asked for in `design`, `blueprint`, `audit`, `tests`, `start`, `change`, `impact` and `incident`, where red has its own meaning. Older drawings are asked at their next update
+
+**"Look again" names the cards**
+- A drawing is marked when a line behind one of its cards changed, or the line right beside it, and those cards are named. Before, any change in the same file marked the whole drawing
+- Changes elsewhere in those files are still mentioned, without the mark. So a new part far from every cited line no longer raises the mark by itself
+- A card that names a file without a line is still marked with every change in that file
+
 ## 1.4.0 (25 December 2026)
 
 One new mode, 18 in all, and ten bugs from one more full look. Each has a test.
