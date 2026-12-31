@@ -66,7 +66,8 @@ root, repo = s.here()
 finish = s.my_turn() if sys.argv[1:] else lambda: None
 known = s.notes()
 code = s.find(known, root, repo)
-taken = sorted({m.group(1) for f in s.DIAGRAMS.glob("*.excalidraw") if (m := s.FILE.match(f.name))} | set(known) | s.DAMAGED)
+away = {c for c, _ in s.archived()}
+taken = sorted({m.group(1) for f in s.DIAGRAMS.glob("*.excalidraw") if (m := s.FILE.match(f.name))} | set(known) | s.DAMAGED | away)
 
 if sys.argv[1:2] == ["new"]:
     adopt = "--adopt" in sys.argv
@@ -83,6 +84,8 @@ if sys.argv[1:2] == ["new"]:
         sys.exit("STOP: a code is 3 capital letters.")
     if new in s.DAMAGED:
         sys.exit(f"STOP: {new} has notes that can't be read. Get a good copy back first, or choose another code.")
+    if new in away and new not in known:
+        sys.exit(f"STOP: {new} belongs to an archived project. Choose another code, or restore that project in the Cerebro app. Taken: {', '.join(taken)}")
     if new in taken and new not in known and not adopt:
         sys.exit(f"STOP: {new} files exist but have no notes. If they are this project's, add --adopt. If not, choose another code.")
     if new in known:

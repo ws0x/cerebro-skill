@@ -252,12 +252,20 @@ def files(code):
     return sorted(f for f in DIAGRAMS.glob(f"{code}-*.excalidraw") if FILE.match(f.name))
 
 
+def archived():
+    """The projects the Cerebro app archived, as (code, folder): _Archive/Projects/ABC-<time>. Their codes and
+    numbers stay taken, so an old link never opens another diagram."""
+    return [(m.group(1), f) for f in (ARCHIVE / "Projects").glob("*") if (m := re.match(r"([A-Z]{3})-", f.name)) and f.is_dir()]
+
+
 def next_number(code, note):
-    """Never reuses a number, also when its diagram was deleted, or when a decision waits for its drawing."""
-    used = [int(n) for n in note.get("diagrams", {})]
-    for folder in (DIAGRAMS, ARCHIVE):
+    """Never reuses a number, also when its diagram was deleted or its project archived, or when a decision waits for its drawing."""
+    away = [folder for c, folder in archived() if c == code]
+    used = [int(n) for held in (note, *(load(f / f"{code}.json", {}) for f in away)) for n in held.get("diagrams", {})]
+    for folder in (DIAGRAMS, ARCHIVE, *away):
         used += [int(m.group(2)) for f in folder.glob(f"{code}-*.excalidraw") if (m := FILE.match(f.name))]
-    number, waiting = max(used, default=0) + 1, {int(n) for n in decisions(code)}
+    waiting = {int(n) for held in (decisions(code), *(load(f / f"{code} decisions.json", {}) for f in away)) for n in held}
+    number = max(used, default=0) + 1
     while number in waiting:
         number += 1
     return number
